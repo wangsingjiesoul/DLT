@@ -19,11 +19,13 @@ if __package__ in {None, ""}:
     import sys
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from dlt.site import ROUTES
+from server.site import ROUTES
 from scripts.release_manifest import INCREMENTAL_SQL, OPTIONAL_SQL, RELEASE_FILES
 
 RELEASE_NAME = "dlt-server"
 FEATURES = [
+    "feature-first-module-directories",
+    "feature-first-module-layout",
     "fluxexam-countdown-and-personal-daily-study-plan",
     "shared-site-and-migration-manifests",
     "homepage-daily-learning-draw-and-gold-overview",
@@ -90,37 +92,35 @@ FEATURES = [
     "gold-history-postgresql-pagination-and-close-chart",
 ]
 
-def _fluxword_files(root: Path) -> tuple[str, ...]:
-    """构建产物按来源清单取文件，拒绝数据库、额外配置及未知资源。"""
-    manifest_name = "integrations/fluxword/source-manifest.json"
-    manifest_path = root / manifest_name
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    names = [manifest_name, "integrations/fluxword/Dockerfile"]
-    for source, digest in sorted(manifest.items()):
-        parts = Path(source).parts
-        if ".." in parts or "\\" in source or Path(source).is_absolute():
-            raise ValueError("FluxWord 来源路径无效")
-        if source.startswith("web/"):
-            asset = source.removeprefix("web/")
+def _learning_files(root: Path) -> tuple[str, ...]:
+    """Verify the shared Java service and the upstream FluxWord web build."""
+    manifest_name = "server/learning/source-manifest.json"
+    manifest = json.loads((root / manifest_name).read_text(encoding="utf-8"))
+    names = [manifest_name, "server/learning/Dockerfile"]
+    for name, digest in sorted(manifest.items()):
+        relative = Path(name)
+        if ".." in relative.parts or "\\" in name or relative.is_absolute():
+            raise ValueError("学习服务来源路径无效")
+        if name.startswith("modules/fluxword/web/"):
+            asset = name.removeprefix("modules/fluxword/web/")
             if asset != "index.html" and not (
-                    asset.startswith(("assets/", "icons/")) and Path(asset).suffix.lower() in
-                    {".js", ".css", ".png", ".svg", ".ico", ".woff", ".woff2", ".ttf"}):
-                raise ValueError("FluxWord 网页资源不在允许范围")
-            name = "web/flux-word/" + asset
-        elif (source == "backend/pom.xml" or
-              (source.startswith("backend/src/") and source.endswith(".java")) or
-              source in {"backend/src/main/resources/application.properties",
-                         "backend/src/main/resources/application-standalone.properties",
-                         "backend/src/main/resources/data/ecdict.csv"}):
-            name = "integrations/fluxword/" + source
-        else:
-            raise ValueError("FluxWord 后端资源不在允许范围")
+                asset.startswith(("assets/", "icons/"))
+                and relative.suffix.lower() in {".js", ".css", ".png", ".svg", ".ico", ".woff", ".woff2", ".ttf"}
+            ):
+                raise ValueError("流词网页资源不在允许范围")
+        elif name != "server/learning/pom.xml":
+            if not re.fullmatch(
+                r"modules/(fluxword|fluxexam)/backend/src/((main|test)/java/.+\.java"
+                r"|main/resources/(application(-standalone)?\.properties|data/ecdict\.csv))", name
+            ):
+                raise ValueError("学习服务源码不在允许范围")
         path = root / name
-        if path.is_symlink() or not path.resolve().is_relative_to(root) or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
-            raise ValueError("FluxWord 来源清单与文件不一致，请重新同步")
+        if (path.is_symlink() or not path.resolve().is_relative_to(root) or not path.is_file()
+                or hashlib.sha256(path.read_bytes()).hexdigest() != digest):
+            raise ValueError(f"学习服务来源清单与文件不一致: {name}")
         names.append(name)
-    if "web/flux-word/index.html" not in names:
-        raise ValueError("FluxWord 网页未构建")
+    if "modules/fluxword/web/index.html" not in names or "server/learning/pom.xml" not in names:
+        raise ValueError("学习服务构建文件不完整")
     return tuple(names)
 
 
@@ -137,7 +137,7 @@ def release_payload(root: Path) -> dict[str, bytes]:
     """显式白名单防止旧归档、私有配置及运行记录进入部署包。"""
     root = root.resolve()
     payload = {}
-    source_files = (*RELEASE_FILES, *_fluxword_files(root))
+    source_files = (*RELEASE_FILES, *_learning_files(root))
     for name in source_files:
         path = root / name
         if (path.is_symlink() or not path.resolve().is_relative_to(root) or not path.is_file()

@@ -1,0 +1,135 @@
+/* 与「小酥的秘密基地」首页共用的深绿、暖金和纸感文字。 */
+:root {
+  color-scheme: dark;
+  --bg: #142c25;
+  --text: #f1eddd;
+  --muted: #a8b5a6;
+  --gold: #d6c28d;
+  --sage: #b4c6ad;
+  --border: rgba(216, 214, 181, .15);
+  --border-strong: rgba(214, 194, 141, .38);
+  --panel: rgba(241, 237, 221, .025);
+  --panel-inset: rgba(9, 25, 20, .24);
+  --error: #e5ad9e;
+  --serif: "Songti SC", STSong, "Noto Serif CJK SC", serif;
+  --mono: "Cascadia Mono", Consolas, monospace;
+  font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  font-synthesis: none;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 28px; }
+body {
+  margin: 0;
+  min-width: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.7;
+  -webkit-font-smoothing: antialiased;
+  isolation: isolate;
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23fff' opacity='.035' filter='url(%23n)' d='M0 0h180v180H0z'/%3E%3C/svg%3E");
+  opacity: .65;
+}
+a { color: inherit; text-decoration: none; }
+button, input, select { font: inherit; }
+button, a, input, select { -webkit-tap-highlight-color: transparent; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 5px; }
+::selection { color: var(--bg); background: var(--gold); }
+[hidden] { display: none !important; }
+
+.ambient { position: fixed; z-index: -1; pointer-events: none; border-radius: 50%; }
+.ambient-a {
+  width: 70vw; height: 800px; top: -280px; right: -20vw;
+  background: radial-gradient(ellipse, rgba(132, 153, 104, .10), transparent 68%);
+}
+.ambient-b {
+  width: 600px; height: 700px; bottom: -250px; left: -300px;
+  background: radial-gradient(ellipse, rgba(214, 194, 141, .04), transparent 70%);
+}
+.page-shell { width: 100%; max-width: 1224px; padding: 0 52px; margin: 0 auto; }
+.skip-link { position: fixed; z-index: 5; top: 12px; left: 24px; transform: translateY(-180%); padding: 10px 18px; color: var(--bg); background: var(--gold); border-radius: 5px; }
+.skip-link:focus { transform: translateY(0); }
+
+/* 站点标志、细分隔线和返回入口延续首页。 */
+.site-header { height: 124px; display: flex; align-items: center; justify-content: space-between; gap: 24px; border-bottom: 1px solid var(--border); }
+.brand { display: inline-flex; align-items: center; gap: 13px; flex-shrink: 0; }
+.brand-mark { width: 44px; height: 44px; color: var(--gold); }
+.brand > span { font-family: var(--serif); font-size: 17px; font-weight: 500; letter-spacing: 2px; }
+.brand small { display: block; margin-top: 3px; color: var(--muted); font: 8px/1.6 "PingFang SC", "Microsoft YaHei", sans-serif; letter-spacing: 2.2px; }
+.header-right { display: flex; align-items: center; gap: 25px; }
+.open-badge { display: inline-flex; align-items: center; gap: 9px; border: 1px solid var(--border); border-radius: 30px; padding: 6px 13px; color: var(--muted); font-size: 11px; white-space: nowrap; }
+.open-badge i { width: 5px; height: 5px; border-radius: 50%; background: var(--sage); }
+.home-link { color: var(--muted); font-size: 12px; white-space: nowrap; transition: color .2s; }
+.home-link span { display: inline-block; margin-left: 9px; color: var(--gold); }
+.home-link:hover, .site-footer a:hover { color: var(--gold); }
+
+/* 更从容的页首；数据状态与介绍并列。 */
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 36px; padding: 66px 0 38px; }
+.eyebrow { display: flex; align-items: center; gap: 12px; margin: 0 0 13px; color: var(--gold); font-size: 9px; font-weight: 400; line-height: 1.7; letter-spacing: 2.3px; }
+.little-star { font-size: 23px; line-height: 1; font-weight: 400; }
+h1, h2 { margin: 0; font-family: var(--serif); font-weight: 400; }
+h1 { font-size: clamp(38px, 4.1vw, 54px); line-height: 1.45; letter-spacing: 1px; }
+h1 span { color: var(--gold); }
+h2 { font-size: clamp(23px, 2.25vw, 29px); line-height: 1.5; letter-spacing: .7px; }
+h3 { font-size: 16px; font-weight: 500; }
+.hero-copy { margin: 16px 0 0; color: var(--muted); font-size: 13px; line-height: 1.9; }
+.section-nav { display: flex; align-items: center; gap: 30px; padding: 0 0 17px; border-bottom: 1px solid var(--border); }
+.section-nav a { padding: 8px 0; color: var(--muted); font-size: 12px; transition: color .2s; }
+.section-nav a:first-child, .section-nav a:hover { color: var(--gold); }
+.section-nav a span { margin-left: 10px; }
+/* 通用面板：小圆角、薄边线和轻微底色，避免发光与厚重投影。 */
+.panel { min-width: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); }
+.fine-print { margin: 20px 0 0; color: var(--muted); font-size: 11px; line-height: 1.9; }
+.subtle { color: var(--muted); font-size: 13px; line-height: 1.9; }
+.site-footer { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin: 42px 0 0; padding: 26px 0 30px; border-top: 1px solid var(--border); color: var(--muted); font-size: 10px; }
+.site-footer > div > a { color: var(--text); font-family: var(--serif); font-size: 14px; letter-spacing: 1px; }
+.site-footer p { margin: 5px 0 0; font-size: 10px; }
+.back-top { white-space: nowrap; }
+.error { padding: 24px; border: 1px solid rgba(229, 173, 158, .4); border-radius: 5px; color: var(--error); font-size: 12px; overflow-wrap: anywhere; }
+@media (min-width: 1500px) {
+  .page-shell { max-width: 1320px; padding: 0 72px; }
+}
+@media (max-width: 1000px) {
+  .page-shell { padding: 0 32px; }
+}
+@media (max-width: 760px) {
+  html { scroll-padding-top: 18px; }
+  .page-shell { padding: 0 24px; }
+  .site-header { height: 92px; gap: 16px; }
+  .brand { gap: 10px; }
+  .brand-mark { width: 37px; height: 37px; }
+  .brand > span { font-size: 15px; letter-spacing: 1px; }
+  .brand small { font-size: 7px; letter-spacing: 1.5px; }
+  .open-badge { display: none; }
+  .home-link { font-size: 11px; }
+  .home-link span { margin-left: 4px; }
+  .topbar { flex-direction: column; align-items: stretch; gap: 27px; padding: 42px 0 27px; }
+  h1 { font-size: 38px; }
+  .hero-copy { max-width: 280px; margin-top: 12px; font-size: 12px; }
+  .section-nav { gap: 24px; padding-bottom: 13px; }
+  .section-nav a { font-size: 11px; }
+  .site-footer { align-items: flex-start; flex-wrap: wrap; gap: 18px; margin-top: 32px; padding-bottom: 24px; }
+  .site-footer > div { flex-basis: 100%; }
+  .back-top { margin-left: auto; }
+}
+@media (max-width: 380px) {
+  .page-shell { padding: 0 18px; }
+  .brand > span { font-size: 14px; }
+  .brand small { font-size: 6px; }
+  .brand-mark { width: 32px; height: 32px; }
+  .home-link { font-size: 10px; }
+  h1 { font-size: 34px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition-duration: 0s !important; animation: none !important; }
+}

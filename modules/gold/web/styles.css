@@ -1,0 +1,168 @@
+.gold-page .page-shell { min-height: 100svh; display: flex; flex-direction: column; }
+.gold-page main { flex: 1; }
+.gold-panel { margin-top: 24px; padding: 28px; }
+.gold-head { display: flex; justify-content: space-between; gap: 24px; align-items: center; }
+.gold-head button { padding: 10px 15px; border: 1px solid var(--border-strong); border-radius: 5px; background: transparent; color: var(--gold); white-space: nowrap; }
+.gold-head button:hover:not(:disabled) { background: rgba(214, 194, 141, .08); }
+.gold-markets { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; margin: 28px 0 22px; }
+.gold-market + .gold-market { border-left: 1px solid var(--border); padding-left: 32px; }
+.gold-market h3 { font-size: 19px; font-weight: 400; margin: 0 0 16px; }
+.gold-market h3 span { color: var(--muted); font-size: 10px; margin-left: 10px; white-space: nowrap; }
+.gold-quote { margin: 0; display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.gold-quote strong { color: var(--gold); font: 42px var(--serif); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.gold-quote span { color: var(--muted); font-size: 11px; }
+.gold-meta { color: var(--muted); font-size: 11px; margin-top: 18px; overflow-wrap: anywhere; }
+.gold-meta p { margin: 6px 0; }
+#goldQuality, #goldDomesticQuality { color: var(--sage); }
+.gold-note { margin: 16px 0 0; padding-top: 16px; border-top: 1px solid var(--border); color: var(--muted); font-size: 10px; }
+@media (max-width: 760px) {
+  .gold-panel { padding: 20px; }
+  .gold-head { gap: 12px; align-items: flex-start; }
+  .gold-head .eyebrow { font-size: 8px; }
+  .gold-head h2 { font-size: 23px; }
+  .gold-head button { padding: 8px 10px; font-size: 11px; }
+  .gold-markets { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  .gold-market + .gold-market { border-left: 0; border-top: 1px solid var(--border); padding-left: 0; padding-top: 22px; }
+  .gold-quote strong { font-size: 36px; }
+  .section-nav { flex-wrap: wrap; gap: 16px 24px; }
+}
+.ai-seed-panel[hidden] { display: none; }
+/* 历史金价：让完整区间的曲线与逐日记录形成阅读层次，沿用站点墨绿暖金。 */
+.gold-history-panel { margin-top: 24px; padding: 30px; }
+.gold-history-head { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.gold-history-head h2 { margin: 0; font-family: var(--serif); font-size: 28px; font-weight: 400; letter-spacing: .06em; }
+.gold-history-subtitle { color: var(--muted); font-size: 11px; margin: 10px 0 0; }
+.gold-data-badge { color: var(--gold); border: 1px solid var(--border-strong); padding: 4px 11px; font-size: 10px; letter-spacing: .1em; white-space: nowrap; border-radius: 20px; }
+.gold-history-filters { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap; padding: 22px 0; margin-top: 10px; border-bottom: 1px solid var(--border); }
+.gold-periods { display: flex; padding: 4px; border: 1px solid var(--border); border-radius: 6px; gap: 3px; }
+.gold-periods button { padding: 7px 13px; background: transparent; color: var(--muted); border: 0; border-radius: 3px; font-size: 11px; }
+.gold-periods button[aria-pressed="true"] { color: var(--bg); background: var(--gold); }
+.gold-date-range { display: flex; gap: 10px; align-items: flex-end; }
+.gold-date-range label { display: flex; flex-direction: column; gap: 5px; font-size: 10px; color: var(--muted); }
+.gold-date-range > span { align-self: flex-end; margin-bottom: 9px; color: var(--muted); }
+.gold-history-panel input, .gold-history-panel select { border: 1px solid var(--border-strong); color: var(--text); background: #19352c; padding: 8px 10px; border-radius: 4px; font-size: 11px; min-height: 38px; }
+.gold-history-panel input[type="date"] { min-width: 138px; }
+.gold-history-panel button { min-height: 38px; transition: background-color .16s ease; }
+.gold-date-range > button { background: var(--gold); color: var(--bg); border: 1px solid var(--gold); border-radius: 4px; padding: 8px 15px; font-size: 11px; white-space: nowrap; }
+.gold-history-panel button:disabled { opacity: .35; cursor: default; }
+.gold-history-panel button:hover:not(:disabled) { filter: brightness(1.12); }
+.gold-history-metrics { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; padding: 26px 0; }
+.gold-history-metrics > div { padding-left: 24px; border-left: 1px solid var(--border); }
+.gold-history-metrics > div:first-child { padding-left: 0; border-left: 0; }
+.gold-history-metrics > div > span { font-size: 10px; color: var(--muted); }
+.gold-history-metrics p { margin: 6px 0 0; display: flex; align-items: baseline; gap: 8px; }
+.gold-history-metrics strong { color: var(--gold); font-family: var(--serif); font-size: clamp(22px, 2.6vw, 32px); font-weight: 400; font-variant-numeric: tabular-nums; }
+.gold-history-metrics small { color: var(--muted); font-size: 9px; }
+.gold-history-metrics .gold-rise { color: #eab0a0; }
+.gold-history-metrics .gold-fall { color: #a7c8b1; }
+.gold-chart-figure { margin: 8px 0 0; border: 1px solid var(--border); border-radius: 5px; background: var(--panel-inset); padding: 18px 16px 12px; }
+.gold-chart-figure figcaption { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 10px; flex-wrap: wrap; }
+.gold-chart-toolbar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.gold-chart-modes { display: inline-flex; gap: 3px; border: 1px solid var(--border-strong); padding: 3px; border-radius: 5px; }
+.gold-chart-modes button { border: 0; border-radius: 3px; padding: 6px 13px; min-height: 32px; background: transparent; color: var(--muted); font: inherit; cursor: pointer; }
+.gold-chart-modes button[aria-pressed="true"] { background: var(--gold); color: var(--bg); }
+.gold-chart-modes button:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.gold-chart-expand, .gold-chart-tools button, .gold-chart-dialog-head > button { border: 1px solid var(--border-strong); border-radius: 4px; padding: 6px 11px; min-height: 36px; color: var(--gold); background: transparent; font: inherit; font-size: 11px; cursor: pointer; }
+.gold-chart-expand { margin-left: auto; white-space: nowrap; }
+.gold-chart-expand[hidden] { display: none; }
+.gold-chart-tools button:disabled { opacity: .35; cursor: default; }
+.gold-chart-figure button:focus-visible, .gold-chart-dialog button:focus-visible, .gold-chart-timeline input:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.gold-chart-navigation { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-top: 14px; font-size: 10px; color: var(--muted); }
+.gold-chart-tools { display: inline-flex; align-items: center; gap: 4px; }
+.gold-chart-tools button { min-width: 36px; padding: 5px 9px; }
+.gold-chart-timeline { display: flex; align-items: center; gap: 10px; padding: 4px 0 12px; color: var(--muted); font-size: 10px; }
+.gold-chart-timeline > span { white-space: nowrap; }
+.gold-chart-timeline input[type="range"] { flex: 1; min-width: 0; min-height: 24px; padding: 0; accent-color: var(--gold); background: transparent; border: 0; cursor: pointer; }
+.gold-chart-timeline input:disabled { opacity: .3; cursor: default; }
+.gold-chart-help { margin: 10px 0 0; font-size: 10px; line-height: 1.7; color: var(--muted); }
+.gold-chart-open { overflow: hidden; }
+.gold-chart-dialog { width: calc(100vw - 32px); height: calc(100vh - 32px); height: calc(100dvh - 32px); max-width: none; max-height: none; margin: auto; padding: 24px; border: 1px solid var(--border-strong); border-radius: 8px; background: #142c25; color: var(--text); box-sizing: border-box; }
+.gold-chart-dialog[open] { display: flex; flex-direction: column; }
+.gold-chart-dialog::backdrop { background: rgba(4, 14, 11, .82); }
+.gold-chart-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; flex-shrink: 0; }
+.gold-chart-dialog-head .eyebrow { margin: 0 0 6px; font-size: 9px; }
+.gold-chart-dialog-head h2 { margin: 0; color: var(--gold); font: 26px var(--serif); letter-spacing: .06em; }
+.gold-chart-dialog-body { display: flex; flex: 1; min-height: 0; }
+.gold-chart-dialog .gold-chart-figure { display: flex; flex-direction: column; width: 100%; min-width: 0; margin: 0; overflow: auto; }
+.gold-chart-dialog .gold-chart-stage { flex: 1; min-height: 160px; }
+.gold-chart-dialog .gold-chart-stage svg { height: 100%; }
+.gold-chart-dialog .gold-chart-bottom { font-size: 12px; }
+#goldHistoryChart[data-zoomed="true"] { cursor: grab; }
+#goldHistoryChart[data-dragging="true"] { cursor: grabbing; }
+.gold-chart-figure figcaption > span:first-child { color: var(--gold); display: inline-flex; align-items: center; gap: 8px; }
+.gold-line-key { width: 18px; height: 2px; background: var(--gold); }
+.gold-chart-stage { position: relative; min-height: 280px; display: flex; align-items: center; }
+#goldHistoryChart { display: block; width: 100%; height: auto; overflow: visible; touch-action: pan-y; }
+.gold-chart-grid { stroke: rgba(216, 214, 181, .1); stroke-width: 1; stroke-dasharray: 3 5; }
+.gold-chart-axis { fill: var(--muted); font-family: var(--mono); font-size: 10px; }
+.gold-chart-line { fill: none; stroke: var(--gold); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.gold-candle-rise { fill: #df917e; stroke: #df917e; }
+.gold-candle-fall { fill: #7cb99c; stroke: #7cb99c; }
+.gold-candle-flat { fill: var(--gold); stroke: var(--gold); }
+.gold-candle-wick { stroke-width: 1; vector-effect: non-scaling-stroke; }
+.gold-candle-body { stroke-width: .5; vector-effect: non-scaling-stroke; }
+.gold-chart-cursor { stroke: var(--gold); stroke-opacity: .5; stroke-dasharray: 4 4; pointer-events: none; }
+.gold-chart-dot { fill: var(--bg); stroke: var(--gold); stroke-width: 2; pointer-events: none; }
+.gold-chart-message { color: var(--muted); font-size: 12px; margin: auto; padding: 40px 12px; text-align: center; }
+.gold-chart-bottom { display: flex; justify-content: space-between; gap: 10px; align-items: center; font-size: 10px; color: var(--muted); border-top: 1px solid var(--border); padding-top: 10px; }
+.gold-chart-bottom p { margin: 0; color: var(--gold); font-variant-numeric: tabular-nums; }
+.gold-chart-bottom > span { font-size: 9px; white-space: nowrap; }
+.gold-history-footnote { color: var(--muted); font-size: 10px; margin: 16px 0 0; line-height: 1.9; }
+.gold-daily-panel .gold-history-head h2 { font-size: 24px; }
+.gold-sort-label { display: flex; gap: 10px; align-items: center; font-size: 10px; color: var(--muted); }
+.gold-history-status { color: var(--muted); font-size: 11px; margin: 20px 0 12px; min-height: 20px; }
+.gold-table-scroll { overflow: auto; border-top: 1px solid var(--border); }
+.gold-daily-table { width: 100%; min-width: 680px; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.gold-daily-table th, .gold-daily-table td { padding: 13px 10px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.gold-daily-table thead th { color: var(--muted); font-size: 10px; font-weight: 400; }
+.gold-daily-table th:first-child { text-align: left; padding-left: 0; }
+.gold-daily-table tbody th { font: 11px var(--mono); }
+.gold-daily-table thead small { font-size: 9px; margin-left: 3px; opacity: .8; }
+.gold-daily-table tbody tr:hover { background: rgba(214, 194, 141, .035); }
+.gold-daily-table .gold-table-close { color: var(--gold); }
+.gold-daily-table .gold-table-message { color: var(--muted); padding: 48px 10px; text-align: center; }
+.gold-history-pagination { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; margin-top: 20px; font-size: 10px; color: var(--muted); }
+.gold-history-pagination label { display: inline-flex; align-items: center; gap: 8px; }
+.gold-history-pagination button { border: 1px solid var(--border-strong); background: transparent; color: var(--gold); padding: 7px 12px; border-radius: 4px; font-size: 10px; }
+.gold-page-controls, .gold-page-jump { display: flex; align-items: center; gap: 12px; }
+.gold-page-jump input { width: 64px; }
+.gold-page-controls > span { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gold-daily-table caption.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 960px) {
+  .gold-date-range { flex: 1 1 100%; }
+  .gold-date-range label { flex: 1; }
+  .gold-history-metrics p { flex-wrap: wrap; gap: 0 6px; }
+}
+@media (max-width: 760px) {
+  .gold-history-panel { padding: 20px; }
+  .gold-history-head h2 { font-size: 23px; }
+  .gold-history-head .eyebrow { font-size: 8px; }
+  .gold-history-subtitle { font-size: 10px; }
+  .gold-history-metrics { grid-template-columns: 1fr 1fr; gap: 22px 12px; }
+  .gold-history-metrics > div { padding-left: 16px; }
+  .gold-history-metrics > div:nth-child(odd) { border-left: 0; padding-left: 0; }
+  .gold-history-metrics strong { font-size: 28px; }
+  .gold-data-badge { display: none; }
+  .gold-chart-figure { padding: 14px 10px 10px; margin-left: -8px; margin-right: -8px; }
+  .gold-chart-stage { min-height: 220px; }
+  .gold-chart-bottom { flex-wrap: wrap; }
+  .gold-chart-dialog { width: calc(100vw - 12px); height: calc(100vh - 12px); height: calc(100dvh - 12px); padding: 14px; }
+  .gold-chart-dialog-head { margin-bottom: 12px; }
+  .gold-chart-dialog-head h2 { font-size: 22px; }
+  .gold-chart-dialog .gold-chart-figure { margin: 0; }
+  .gold-chart-navigation { gap: 8px; }
+  .gold-chart-tools button { min-height: 40px; min-width: 40px; }
+  .gold-daily-panel .gold-history-head { align-items: flex-start; flex-direction: column; gap: 16px; }
+  .gold-daily-panel .gold-history-head h2 { font-size: 22px; }
+  .gold-page-controls { order: 3; flex: 1 1 100%; justify-content: space-between; }
+  .gold-history-pagination button { min-height: 42px; }
+}
+@media (max-width: 420px) {
+  .gold-periods { width: 100%; }
+  .gold-periods button { flex: 1; padding: 7px 6px; }
+  .gold-date-range { flex-wrap: wrap; gap: 8px; }
+  .gold-history-panel input[type="date"] { min-width: 0; width: 100%; padding: 7px 5px; }
+  .gold-date-range > button { flex: 1 1 100%; }
+  .gold-history-metrics strong { font-size: 24px; }
+  .gold-history-pagination { gap: 14px 8px; }
+}

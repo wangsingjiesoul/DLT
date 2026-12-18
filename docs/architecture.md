@@ -11,28 +11,30 @@ flowchart LR
     learning --> db
 ```
 
-## 模块边界
+## 按业务组织目录
 
-| 入口 | 职责 |
+从 `modules/<功能>/` 开始定位代码。功能内的后端、网页、维护工具、测试、设计记录分别放在 `backend/`、`web/`、`scripts/`、`tests/`、`docs/`。只创建实际需要的目录。
+
+| 模块 | 主要入口 |
 | --- | --- |
-| `main.py` | 组装 CLI、服务与任务。维护脚本通过 `dlt/config.py` 读取配置 |
-| `dlt/scheduler.py` | 解析开奖调度时间、星期和重试间隔，调用自动任务 |
-| `dlt/site.py` | 页面路由、兼容跳转、静态资源映射、响应安全头 |
-| `dlt/web.py` | HTTP 请求处理，公开只读接口与管理端口分离 |
-| `integrations/fluxword/backend` | 流词认证、词库与学习。统一站点维护 `com.fluxword.exam` 下的知岸实现与测试 |
-| `web/flux-word` | 由 `scripts/sync_fluxword.py` 同步构建结果及来源摘要 |
-| `scripts/release_manifest.py` | 模块文件清单、SQL 顺序、可选种子及测试建表清单 |
+| [home](../modules/home/) | `web/index.html` 与 `web/app.js` 聚合四项摘要 |
+| [dlt](../modules/dlt/) | `backend/api.py` 和 `backend/cli.py` 处理查询与命令，`scheduler.py` 调度，`database.py` 管理大乐透数据 |
+| [gold](../modules/gold/) | `backend/api.py` 和 `backend/cli.py` 处理行情接口与采集入口，`quotes.py`、`history.py`、`ingestion.py` 分别负责报价、日线查询与采集 |
+| [fluxword](../modules/fluxword/) | `backend/src/` 保存流词 Java 源码和测试，`web/` 存放独立流词项目的前端构建结果 |
+| [fluxexam](../modules/fluxexam/) | `backend/src/` 下的 `com.fluxword.exam` 实现答题与计划，`scripts/` 负责试卷同步、导入和本机预览 |
 
-## 设计决策 · 服务内按业务拆分
+## 共享入口
 
-流词与知岸共享登录、授权和 PostgreSQL 用户主键，数据分别使用 `fluxword_` 和 `fluxexam_` 前缀。两者共同部署，跨模块改动可以在同一个测试库里验证。代价是 Java 服务升级会同时影响两个学习模块。首页分项读取摘要，单个接口失败时其他入口仍可使用。
+- `main.py` 解析 CLI 参数并组装服务。`server/config.py` 负责环境配置，`server/doctor.py` 汇总部署体检。
+- `server/site.py` 登记网页路由、资源和兼容跳转。`server/web.py` 分发请求，静态资源限定在模块的 `web/` 或 `server/web/` 目录内。
+- `server/database.py` 管理 Python 连接池。`server/notifications.py` 提供共用的 PushPlus 传输。
+- `server/learning/pom.xml` 编译流词、知岸的 Java 源码与测试。两个模块复用流词登录和账号主键，表名前缀分别为 `fluxword_` 与 `fluxexam_`。两个模块随同一个 Java 服务发布和升级。
+- 根目录 `scripts/` 放置整站发布、数据库备份和验证工具。`tests/` 保留跨模块检查及共享测试数据。`deploy/sql/` 集中保存全站有序迁移。
 
 ## 开发与发布检查
 
-1. 新增页面或静态资源时更新 `dlt/site.py` 的 `PAGES`。发布脚本据此收集文件。流词构建资源由来源清单管理。
-2. 在 `deploy/sql` 新增独立编号的 SQL，登记到 `scripts/release_manifest.py`。数据种子使用 `编号_seed_名称.sql`，结构测试自动排除种子。只在测试专用 schema 内执行建表检查。
-3. 知岸 Java 源码或测试变更需要更新 `integrations/fluxword/source-manifest.json` 中相应文件的 SHA-256。Java 文本采用 LF，流词网页按构建原始字节核验。
-4. 设置 `DLT_TEST_DATABASE_URL`，运行 `python scripts/check_postgres.py --all`。依次执行 Python、Node 和 Java 检查，其中 Python 测试在临时目录验证发布包。
-5. 使用 `python scripts/build_server_release.py` 生成固定名称的两个归档。预览服务从运行目录的 JAR 副本启动，给 Maven 留出可替换的 `target` 目录。
-
-当前实现与迁移状态见 [PostgreSQL 切换记录](postgres-cutover.md)，部署见 [PACKAGING.md](../PACKAGING.md)。
+1. 新页面和静态资源登记到 `server/site.py`。模块源码、维护工具与测试登记到 `scripts/release_manifest.py`。流词构建资源由学习服务来源清单校验。
+2. 在 `deploy/sql/` 新增独立编号的 SQL，按用途登记到发布清单。数据种子使用 `编号_seed_名称.sql`，测试建表时自动排除。
+3. 修改 Java 文件、共用 POM 或流词网页时，更新 `server/learning/source-manifest.json` 中以项目根目录为基准的 SHA-256。同步流词时只更新流词目录下的文件，共用 POM 的依赖变动需要单独审查。
+4. 配置 `DLT_TEST_DATABASE_URL` 后运行 `python scripts/check_postgres.py --all`。脚本执行 Python、Node 与 Java 检查。单独编译 Java 用 `mvn -f server/learning/pom.xml -DskipTests package`。预览服务从运行目录的 JAR 副本启动，给 Maven 留出可替换的 `target` 目录。
+5. 运行 `python scripts/build_server_release.py` 生成固定文件名的两个归档。升级步骤见 [PACKAGING.md](../PACKAGING.md)。

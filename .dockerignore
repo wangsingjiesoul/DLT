@@ -10,7 +10,7 @@ runtime/
 dist/
 outputs/
 data/imports/
-integrations/fluxword/backend/target/
+server/learning/target/
 __pycache__/
 *.py[cod]
 .venv/
@@ -21,3 +21,6 @@ venv/
 tests/
 design/
 docs/plans/
+modules/*/docs/plans/
+modules/*/tests/
+modules/*/design/

@@ -29,7 +29,7 @@ class PostgresTestCase(unittest.TestCase):
                 db.execute(ddl,prepare=False)
 
     def drop_schema(self):
-        from dlt.database import close_pools
+        from server.database import close_pools
         close_pools()
         if not self.schema.startswith("dlt_test_"):
             raise ValueError("Refusing to drop non-test schema")

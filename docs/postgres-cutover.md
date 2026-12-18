@@ -2,7 +2,7 @@
 
 2026-12-03：应用业务读写已改为 PostgreSQL。DLT 使用 `dlt_` 表，FluxWord 使用 `fluxword_` 表，黄金使用 `gold_` 表。缺少连接或数据库不可用时拒绝业务操作，不创建文件数据库。
 
-已有数据库需要执行 `deploy/sql/006_postgres_cutover.sql` 和 `deploy/sql/007_gold_history_ingestion.sql`。首次安装按 001、002、003、006、007 建表，004、005 导入当前公共数据及已审计 DLT 历史。首次建表 SQL 不应在已有表上重复执行；006/007 可以重复执行。黄金日线自动采集见 `docs/gold-history-ingestion.md`。
+已有数据库需要执行 `deploy/sql/006_postgres_cutover.sql` 和 `deploy/sql/007_gold_history_ingestion.sql`。首次安装按 001、002、003、006、007 建表，004、005 导入当前公共数据及已审计 DLT 历史。首次建表 SQL 不应在已有表上重复执行；006/007 可以重复执行。黄金日线自动采集见 `modules/gold/docs/gold-history-ingestion.md`。
 
 DLT 使用有界连接池、参数化 SQL、会话操作锁和短事务领取次数。领取在 AI 调用之前提交；失败、配置变化、重启不退还次数。完成回写必须匹配 UUID。通知渠道独立保存次数和发送状态。预测、核对、复盘表保留数据库不可变约束。
 
@@ -17,7 +17,7 @@ FluxWord 账号使用 `fluxword_users`，密码哈希保持 BCrypt，JWT 文件�
 ```powershell
 python scripts/check_postgres.py
 python scripts/check_postgres.py --java --maven C:/Users/susou/tools/apache-maven-3.9.16/bin/mvn.cmd
-node --test tests/test_frontend.js tests/test_gold_history_frontend.js
+node --test modules/dlt/tests/test_frontend.js modules/gold/tests/test_frontend.js modules/gold/tests/test_gold_history_frontend.js
 python scripts/verify_postgres_cutover.py
 ```
 

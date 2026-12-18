@@ -12,8 +12,8 @@ from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-from dlt.database import connection, load_draws, read_state
-from dlt.data import write_json_atomic
+from modules.dlt.backend.database import connection, load_draws, read_state
+from modules.dlt.backend.data import write_json_atomic
 
 BUSINESS_NAMES={'dlt.json','manual_draws.json','latest_prediction.json','ai_attempts.json',
     'automation_state.json','service_state.json','generation_gate.json','notification_events.json','divination_times.json'}
@@ -21,7 +21,7 @@ BUSINESS_NAMES={'dlt.json','manual_draws.json','latest_prediction.json','ai_atte
 
 def legacy_files():
     files=set()
-    for folder in ('data','runtime','integrations'):
+    for folder in ('data','runtime','integrations','modules','server'):
         for f in (ROOT/folder).rglob('*'):
             if not f.is_file() or 'target' in f.parts: continue
             if f.name in BUSINESS_NAMES or f.name.endswith(('.sqlite','.sqlite3','.sqlite3-wal','.sqlite3-shm','.mv.db','.h2.db')):
@@ -36,7 +36,7 @@ def legacy_files():
 
 def audit():
     draws=load_draws()
-    from dlt.journal import PredictionJournal
+    from modules.dlt.backend.journal import PredictionJournal
     journal=PredictionJournal(ROOT/'runtime').snapshot()
     with connection() as db:
         books=db.execute("""SELECT b.code,b.title,count(w.word_id) AS words FROM fluxword_vocabulary_books b
@@ -98,7 +98,7 @@ def main():
     parser.add_argument('--cleanup-legacy',action='store_true')
     parser.add_argument('--recovery-dir',type=Path,default=ROOT.parent/'DLT-recovery')
     args=parser.parse_args()
-    from dlt.config import load_env_file
+    from server.config import load_env_file
     load_env_file()
     report=audit();files=legacy_files()
     if args.cleanup_legacy and files:

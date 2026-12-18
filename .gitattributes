@@ -15,10 +15,10 @@
 Dockerfile text eol=lf
 .dockerignore text eol=lf
 .env.example text eol=lf
-integrations/fluxword/backend/pom.xml text eol=lf
-integrations/fluxword/backend/src/**/*.java text eol=lf
-integrations/fluxword/backend/src/**/*.properties text eol=lf
-integrations/fluxword/backend/src/**/*.csv -text
-integrations/fluxword/source-manifest.json text eol=lf
+server/learning/pom.xml text eol=lf
+modules/*/backend/src/**/*.java text eol=lf
+modules/*/backend/src/**/*.properties text eol=lf
+modules/*/backend/src/**/*.csv -text
+server/learning/source-manifest.json text eol=lf
 # The bundled client is hashed byte for byte, including generated asset names.
-web/flux-word/** -text
+modules/fluxword/web/** -text

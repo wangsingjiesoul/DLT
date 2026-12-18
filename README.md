@@ -1,18 +1,32 @@
 # DLT · FluxWord · 黄金 · 知岸
 
+## 按功能找代码
+
+| 功能 | 开发目录 | 网页入口 |
+| --- | --- | --- |
+| 首页与今日概览 | [modules/home](modules/home/) | `/` |
+| 大乐透预测、留档和通知 | [modules/dlt](modules/dlt/) | `/dlt/` |
+| 黄金行情、日线和推送 | [modules/gold](modules/gold/) | `/gold/` |
+| 流词账号、词书和复习 | [modules/fluxword](modules/fluxword/) | `/flux-word/` |
+| 知岸行测、申论和备考计划 | [modules/fluxexam](modules/fluxexam/) | `/flux-exam/` |
+
+每个模块按需设置 `backend/`、`web/`、`scripts/`、`tests/`、`docs/`。站点入口是 `main.py`，共用服务在 [server](server/)，全站数据库迁移按编号放在 [deploy/sql](deploy/sql/)。
+
+## 功能与运行
+
 四个模块的业务状态统一保存到 PostgreSQL，部署入口见 [PACKAGING.md](PACKAGING.md)，切换和清理记录见 [docs/postgres-cutover.md](docs/postgres-cutover.md)。
 
 - DLT：2,956 期开奖已导入，AI 提供十组参考先验，系统生成十注互异前区组合。十注全追加模拟预算 30 元。留档不可覆盖，逐注复盘只追加修订。
 - FluxWord：7,731 个共享词条，四本词书（高中 3,743 / 四级 4,544 / 六级 3,991 / 考研 5,047），账号、词书订阅和个人学习进度均使用 `fluxword_` 表；网页可选词书加入学习。
-- 黄金：PostgreSQL 日线 OHLC、K 线/收盘线切换、放大、缩放和平移；正式服务自动补数，每小时复查、失败十五分钟重试，规则见 [采集说明](docs/gold-history-ingestion.md)；小时推送状态存入 `gold_` 表。
+- 黄金：PostgreSQL 日线 OHLC、K 线/收盘线切换、放大、缩放和平移；正式服务自动补数，每小时复查、失败十五分钟重试，规则见 [采集说明](modules/gold/docs/gold-history-ingestion.md)；小时推送状态存入 `gold_` 表。
 
-- [知岸 · FluxExam](docs/fluxexam.md) 支持全国行测与申论，默认河南。可按地区、题型随机抽题，查看答题用时，保存申论草稿和材料标注。复用流词账号及 `fluxexam_` 表。
+- [知岸 · FluxExam](modules/fluxexam/docs/fluxexam.md) 支持全国行测与申论，默认河南。可按地区、题型随机抽题，查看答题用时，保存申论草稿和材料标注。复用流词账号及 `fluxexam_` 表。
 
 网页路由为 `/`、`/dlt/`、`/flux-word/`、`/gold/`、`/flux-exam/`。流词与知岸 API 由 Nginx 转发到同一个 Java 服务。
 
 首页「今日概览」展示最近开奖及首版留档核对状态、Au99.99 最近交易日收盘价和较前收涨跌幅。登录学习账号后还能查看流词当日目标、释义与拼写待练量、知岸行测进度和错题数。统计按北京时间和已同步记录计算。知岸支持考试倒计时、行测与申论每日计划。点击计划进度可以继续练习。已完成 023 的站点需在学习库执行 `deploy/sql/024_fluxexam_study_plans.sql`，再更新两个服务。
 
-FluxWord 卡片和拼写答案支持浏览器朗读，可选美式/英式，已有例句可单独朗读；无需 OSS 或语音密钥，详见 [发音说明](docs/fluxword-pronunciation.md)。
+FluxWord 卡片和拼写答案支持浏览器朗读，可选美式/英式，已有例句可单独朗读；无需 OSS 或语音密钥，详见 [发音说明](modules/fluxword/docs/fluxword-pronunciation.md)。
 
 配置 `DLT_DATABASE_URL` 和 `FLUXWORD_DATABASE_*` 后运行：
 
@@ -38,4 +52,4 @@ python scripts/build_server_release.py
 
 历史统计和 AI 不保证中奖，评分与采样权重不代表真实开奖概率。
 
-FluxWord 界面、词书预览与学习偏好说明见 [docs/fluxword-ui.md](docs/fluxword-ui.md)。
+FluxWord 界面、词书预览与学习偏好说明见 [modules/fluxword/docs/fluxword-ui.md](modules/fluxword/docs/fluxword-ui.md)。

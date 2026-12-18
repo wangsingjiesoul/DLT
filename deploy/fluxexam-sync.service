@@ -10,8 +10,8 @@ StateDirectory=fluxexam-sync
 WorkingDirectory=/opt/dlt
 Environment=FLUXEXAM_ARCHIVE=/var/lib/fluxexam-sync
 Environment=PYTHONDONTWRITEBYTECODE=1
-ExecStart=/opt/dlt/.venv/bin/python -u /opt/dlt/scripts/sync_national.py
-ExecStart=/opt/dlt/.venv/bin/python -u /opt/dlt/scripts/sync_shenlun.py
+ExecStart=/opt/dlt/.venv/bin/python -u /opt/dlt/modules/fluxexam/scripts/sync_national.py
+ExecStart=/opt/dlt/.venv/bin/python -u /opt/dlt/modules/fluxexam/scripts/sync_shenlun.py
 TimeoutStartSec=2h
 UMask=0077
 NoNewPrivileges=true

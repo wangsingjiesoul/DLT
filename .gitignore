@@ -25,7 +25,7 @@ outputs/
 Thumbs.db
 
 # Generated Java build output and local data-import workspace
-/integrations/fluxword/backend/target/
+/server/learning/target/
 /data/imports/
 
 # Generated article distribution copies

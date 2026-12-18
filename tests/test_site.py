@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import Mock
 from urllib.parse import urljoin, urlsplit
 
-from dlt.web import create_handler
+from server.web import create_handler
 
 
 class PageReferences(HTMLParser):
@@ -36,7 +36,7 @@ def site():
         gold = Mock()
         predict = Mock(side_effect=AssertionError("静态页面不能调用 AI"))
         handler = create_handler(data_path=Path(tmp) / "missing-data.json", runtime_dir=Path(tmp),
-                                 web_root=Path("web"), gold=gold, predict_func=predict)
+                                 web_root=Path("."), gold=gold, predict_func=predict)
         with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
@@ -91,8 +91,8 @@ class SiteTests(unittest.TestCase):
             home_script = request(port, "/home/app.js")[2]
             dlt_script = request(port, "/dlt/app.js")[2]
             self.assertNotEqual(home_script, dlt_script)
-            self.assertEqual(dlt_script, Path("web/app.js").read_bytes())
-            self.assertEqual(home_script, Path("web/home/app.js").read_bytes())
+            self.assertEqual(dlt_script, Path("modules/dlt/web/app.js").read_bytes())
+            self.assertEqual(home_script, Path("modules/home/web/app.js").read_bytes())
             gold.fetch.assert_not_called()
             predict.assert_not_called()
 
@@ -112,7 +112,9 @@ class SiteTests(unittest.TestCase):
         with site() as (port, gold, predict):
             for path in ("/missing", "/gold/app.js", "/dlt/home/app.js", "/dlt/.env",
                          "/../main.py", "/%2e%2e/.env", "/gold/%2e%2e/index.html",
-                         "/home/..%5cindex.html", "/api/admin/status"):
+                         "/home/..%5cindex.html", "/api/admin/status",
+                         "/modules/dlt/backend/ai.py", "/server/learning/pom.xml",
+                         "/flux-exam/../backend/src/", "/flux-word/assets/../../source-manifest.json"):
                 self.assertEqual(request(port, path)[0], 404, path)
             gold.fetch.assert_not_called()
             predict.assert_not_called()

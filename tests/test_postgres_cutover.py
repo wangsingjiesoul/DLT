@@ -13,17 +13,17 @@ from urllib.error import HTTPError
 
 import psycopg
 import main
-from dlt.database import connection, save_draws, load_draws, read_state, save_state, claim_attempt, finish_attempt, latest_draw_overview
-from dlt.runtime import GenerationBlocked, OperationBusy, PredictionStore, operation_lock
-from dlt.data import draws_fingerprint
-from dlt.journal import PredictionJournal
-from dlt.automation import AutomationRunner
-from dlt.updater import add_manual_draw, update_data, UpdateError
-from dlt.gold import GoldHourlyRunner
-from dlt.web import create_handler
+from modules.dlt.backend.database import connection, save_draws, load_draws, read_state, save_state, claim_attempt, finish_attempt, latest_draw_overview
+from modules.dlt.backend.runtime import GenerationBlocked, OperationBusy, PredictionStore, operation_lock
+from modules.dlt.backend.data import draws_fingerprint
+from modules.dlt.backend.journal import PredictionJournal
+from modules.dlt.backend.automation import AutomationRunner
+from modules.dlt.backend.updater import add_manual_draw, update_data, UpdateError
+from modules.gold.backend.quotes import GoldHourlyRunner
+from server.web import create_handler
 from tests.fixtures import make_prediction, history_rows
 from tests.postgres_fixture import PostgresTestCase
-from tests.test_ai_seeded import SeedClient
+from modules.dlt.tests.test_ai_seeded import SeedClient
 
 ROWS=[{"issue":"26121","date":"2026-10-24","front":["06","08","19","24","25"],"back":["01","08"]}]
 
@@ -42,16 +42,16 @@ class CutoverTests(PostgresTestCase):
         with self.assertRaises(ValueError): add_manual_draw(self.root/'unused',corrected)
         add_manual_draw(self.root/'unused',corrected,confirm_replace=True)
         self.assertEqual(load_draws(),[corrected])
-        with patch('dlt.updater.fetch_history',return_value=ROWS), self.assertRaises(UpdateError):
+        with patch('modules.dlt.backend.updater.fetch_history',return_value=ROWS), self.assertRaises(UpdateError):
             update_data(self.root/'unused')
         self.assertEqual(read_state(Path('manual_draws.json')),{'26121':corrected})
         self.assertEqual(list(self.root.iterdir()),[])
 
     def test_remote_correction_and_future_rejection(self):
         corrected={**ROWS[0],"back":["01","12"]}
-        with patch('dlt.updater.fetch_history',return_value=[corrected]):
+        with patch('modules.dlt.backend.updater.fetch_history',return_value=[corrected]):
             self.assertEqual(update_data(self.root/'unused')['updated'],1)
-        with patch('dlt.updater.fetch_history',return_value=[{**corrected,'date':'2099-01-01'}]),self.assertRaises(UpdateError):
+        with patch('modules.dlt.backend.updater.fetch_history',return_value=[{**corrected,'date':'2099-01-01'}]),self.assertRaises(UpdateError):
             update_data(self.root/'unused')
         self.assertEqual(load_draws(),[corrected])
 
@@ -69,10 +69,10 @@ class CutoverTests(PostgresTestCase):
     def test_manual_cooldown_and_three_total_attempts(self):
         fn=Mock(side_effect=RuntimeError('mock failure'))
         for i in range(3):
-            with patch('dlt.runtime.time.time',return_value=10000+i*601):
+            with patch('modules.dlt.backend.runtime.time.time',return_value=10000+i*601):
                 with self.assertRaises(RuntimeError): PredictionStore(self.root,fn,'test').generate(ROWS,manual_retry=True)
                 with self.assertRaises(GenerationBlocked): PredictionStore(self.root,fn,'test').generate(ROWS,manual_retry=True)
-        with patch('dlt.runtime.time.time',return_value=999999),self.assertRaises(GenerationBlocked):
+        with patch('modules.dlt.backend.runtime.time.time',return_value=999999),self.assertRaises(GenerationBlocked):
             PredictionStore(self.root,fn,'changed').generate(ROWS,manual_retry=True)
         self.assertEqual(fn.call_count,3)
 
@@ -130,7 +130,7 @@ class CutoverTests(PostgresTestCase):
 
     def test_journal_failure_never_publishes_or_refunds_attempt(self):
         fn=Mock(return_value=make_prediction())
-        with patch('dlt.runtime.PredictionJournal.record',side_effect=RuntimeError('mock DB failure')):
+        with patch('modules.dlt.backend.runtime.PredictionJournal.record',side_effect=RuntimeError('mock DB failure')):
             with self.assertRaises(RuntimeError):PredictionStore(self.root,fn,'test').generate(ROWS)
         self.assertEqual(read_state(Path('latest_prediction.json')), {})
         with self.assertRaises(GenerationBlocked):PredictionStore(self.root,fn,'test').generate(ROWS)
@@ -156,7 +156,7 @@ class CutoverTests(PostgresTestCase):
     def test_automation_ai_seeded_ten_tickets_notification_once(self):
         client=SeedClient(); notifier=Mock();notifier.notification_id='test'
         rows=history_rows(205);save_draws(rows)
-        from dlt.predictor import generate_prediction,prediction_profile
+        from modules.dlt.backend.predictor import generate_prediction,prediction_profile
         runner=AutomationRunner(data_path=self.root/'unused',runtime_dir=self.root,
             predict_func=lambda d:generate_prediction(d,ai_selector=client,candidate_count=100),
             profile=prediction_profile(client),notifier=notifier)
@@ -167,7 +167,7 @@ class CutoverTests(PostgresTestCase):
 
     def test_read_only_http_never_calls_predict_and_no_legacy_files(self):
         predict=Mock(side_effect=AssertionError('must never call AI'))
-        handler=create_handler(data_path=self.root/'unused',runtime_dir=self.root,web_root=Path('web'),predict_func=predict)
+        handler=create_handler(data_path=self.root/'unused',runtime_dir=self.root,web_root=Path('.'),predict_func=predict)
         with ThreadingHTTPServer(('127.0.0.1',0),handler) as server:
             thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
             base=f'http://127.0.0.1:{server.server_port}'

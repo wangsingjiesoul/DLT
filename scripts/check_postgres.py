@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from dlt.config import load_env_file
+from server.config import load_env_file
 from scripts.release_manifest import SCHEMA_SQL
 
 
@@ -39,7 +39,7 @@ def check_java(url, maven, env):
                 script = (ROOT / 'deploy/sql' / name).read_text('utf-8')
                 db.execute(script.replace('public.', schema + '.'), prepare=False)
         return subprocess.call([shutil.which(maven) or maven, '-q', 'test'],
-                               env=java_env, cwd=ROOT / 'integrations/fluxword/backend')
+                               env=java_env, cwd=ROOT / 'server/learning')
     finally:
         with psycopg.connect(url, autocommit=True) as db:
             db.execute(sql.SQL('DROP SCHEMA {} CASCADE').format(sql.Identifier(schema)))
@@ -59,11 +59,11 @@ def main():
         raise SystemExit('Set DLT_TEST_DATABASE_URL or DLT_DATABASE_URL')
     env = {**os.environ, 'DLT_TEST_DATABASE_URL': url, 'DLT_DATABASE_URL': ''}
     if not args.java:
-        result = subprocess.call([sys.executable, '-m', 'unittest', 'discover', '-s', 'tests', '-q'],
+        result = subprocess.call([sys.executable, '-m', 'unittest', 'discover', '-s', '.', '-q'],
                                  env=env, cwd=ROOT)
         if result or not args.all:
             return result
-        tests = sorted(str(path) for path in (ROOT / 'tests').glob('test_*.js'))
+        tests = sorted(str(path) for path in (ROOT / 'modules').glob('*/tests/test_*.js'))
         result = subprocess.call(['node', '--test', *tests], env=env, cwd=ROOT)
         if result:
             return result

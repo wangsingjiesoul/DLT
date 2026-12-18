@@ -168,6 +168,6 @@ SELECT current_database() AS database_name,
 - 尚未单独核验：实际数据库中完整约束、更新时间函数与触发器是否均与建表脚本一致。
 - 后续工作：历史金价采集和 PostgreSQL 入库程序尚未接入。建表本身不会自动导入历史行情。
 
-表结构与采集口径见 [`gold-history-postgres.md`](gold-history-postgres.md)。
+表结构与采集口径见 [`gold-history-postgres.md`](../modules/gold/docs/gold-history-postgres.md)。
 
 可公开发布的脱敏教程见 [Navicat 通过 SSH 跳板连接 PostgreSQL](csdn-postgresql-ssh-jump-host.md)，其中配图均已另存为脱敏版本。

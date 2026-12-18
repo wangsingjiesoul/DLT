@@ -48,7 +48,9 @@ services:
       - dlt_runtime:/app/runtime
 
   fluxword:
-    build: ./integrations/fluxword
+    build:
+      context: .
+      dockerfile: server/learning/Dockerfile
     restart: unless-stopped
     ports:
       - "127.0.0.1:8081:8080"
