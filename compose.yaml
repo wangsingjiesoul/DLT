@@ -4,7 +4,12 @@ services:
     restart: unless-stopped
     ports:
       - "${DLT_PORT:-8000}:8000"
+      # 管理入口仅在服务器本机，通过 SSH 本地转发访问。
+      - "127.0.0.1:8010:8010"
     environment:
+      DLT_IN_DOCKER: "true"
+      DLT_DATABASE_URL: "${DLT_DATABASE_URL:?Configure PostgreSQL}"
+      PREDICTION_POLICY: "${PREDICTION_POLICY:-ai_seeded}"
       # 通知服务配置。敏感值由同目录 .env 提供，不要直接写进本文件。
       NOTIFY_PROVIDER: "${NOTIFY_PROVIDER:-}"
       QMSG_KEY: "${QMSG_KEY:-}"
@@ -15,6 +20,16 @@ services:
       PUSHPLUS_TOPIC: "${PUSHPLUS_TOPIC:-}"
       PUSHPLUS_TO: "${PUSHPLUS_TO:-}"
       PUSHPLUS_OPTION: "${PUSHPLUS_OPTION:-}"
+      # 金价：接口按请求刷新，小时推送固定使用上方 PushPlus 微信配置。
+      GOLD_ENABLED: "${GOLD_ENABLED:-false}"
+      GOLD_SOURCE: "${GOLD_SOURCE:-sina}"
+      GOLD_API_KEY: "${GOLD_API_KEY:-}"
+      GOLD_TIMEOUT: "${GOLD_TIMEOUT:-15}"
+      GOLD_NOTIFY_ENABLED: "${GOLD_NOTIFY_ENABLED:-true}"
+      GOLD_DATABASE_URL: "${GOLD_DATABASE_URL:-}"
+      GOLD_HISTORY_ENABLED: "${GOLD_HISTORY_ENABLED:-true}"
+      GOLD_HISTORY_INTERVAL_MINUTES: "${GOLD_HISTORY_INTERVAL_MINUTES:-60}"
+      GOLD_HISTORY_RETRY_MINUTES: "${GOLD_HISTORY_RETRY_MINUTES:-15}"
       # OpenAI-compatible 模型配置。AI_REQUIRED=true 时失败不会发送统计回退结果。
       AI_ENABLED: "${AI_ENABLED:-false}"
       AI_REQUIRED: "${AI_REQUIRED:-false}"
@@ -29,10 +44,35 @@ services:
       DLT_SCHEDULE_RETRY_MINUTES: "${DLT_SCHEDULE_RETRY_MINUTES:-10}"
       LOG_LEVEL: "${LOG_LEVEL:-INFO}"
     volumes:
-      # 数据和运行状态放在命名卷中，重建容器后仍然保留。
-      - dlt_data:/app/data
+      # 命名卷仅保存管理令牌和日志；业务数据在 PostgreSQL。
       - dlt_runtime:/app/runtime
 
+  fluxword:
+    build: ./integrations/fluxword
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8081:8080"
+    environment:
+      SPRING_DATASOURCE_URL: "${FLUXWORD_DATABASE_URL:?Configure PostgreSQL JDBC URL}"
+      SPRING_DATASOURCE_USERNAME: "${FLUXWORD_DATABASE_USER:?Configure database user}"
+      SPRING_DATASOURCE_PASSWORD: "${FLUXWORD_DATABASE_PASSWORD:?Configure database password}"
+      JWT_SECRET: "${JWT_SECRET:-}"
+      FLUXWORD_TTS_ENABLED: "${FLUXWORD_TTS_ENABLED:-false}"
+      FLUXWORD_TTS_ENDPOINT: "${FLUXWORD_TTS_ENDPOINT:-}"
+      FLUXWORD_TTS_API_KEY: "${FLUXWORD_TTS_API_KEY:-}"
+      FLUXWORD_TTS_MODEL: "${FLUXWORD_TTS_MODEL:-}"
+      FLUXWORD_TTS_VOICE_US: "${FLUXWORD_TTS_VOICE_US:-}"
+      FLUXWORD_TTS_VOICE_GB: "${FLUXWORD_TTS_VOICE_GB:-}"
+      FLUXWORD_TTS_USER_DAILY_LIMIT: "${FLUXWORD_TTS_USER_DAILY_LIMIT:-30}"
+      FLUXWORD_TTS_DAILY_LIMIT: "${FLUXWORD_TTS_DAILY_LIMIT:-200}"
+      FLUXWORD_TTS_CACHE_MAX_BYTES: "${FLUXWORD_TTS_CACHE_MAX_BYTES:-209715200}"
+      FLUXEXAM_REVIEW_ENDPOINT: "${FLUXEXAM_REVIEW_ENDPOINT:-}"
+      FLUXEXAM_REVIEW_KEY: "${FLUXEXAM_REVIEW_KEY:-}"
+      FLUXEXAM_REVIEW_MODEL: "${FLUXEXAM_REVIEW_MODEL:-}"
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx384m"
+    volumes:
+      - fluxword_data:/app/data
+
 volumes:
-  dlt_data:
   dlt_runtime:
+  fluxword_data:

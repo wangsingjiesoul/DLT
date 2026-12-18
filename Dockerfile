@@ -7,6 +7,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 COPY . /app
 
+# 锁定历法换算与 PostgreSQL 查询驱动依赖；术数评分运行时不访问网络。
+RUN python -m pip install --no-cache-dir -r requirements.txt
+
 # tzdata 提供 Asia/Shanghai 等 IANA 时区；随后清理 apt 缓存以控制镜像大小。
 # 不使用 root 运行 Web 服务，减少容器被攻击后的权限范围。
 RUN apt-get update \
