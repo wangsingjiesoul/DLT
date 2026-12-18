@@ -98,8 +98,8 @@ def main():
     parser.add_argument('--cleanup-legacy',action='store_true')
     parser.add_argument('--recovery-dir',type=Path,default=ROOT.parent/'DLT-recovery')
     args=parser.parse_args()
-    import main as app
-    app.load_env_file()
+    from dlt.config import load_env_file
+    load_env_file()
     report=audit();files=legacy_files()
     if args.cleanup_legacy and files:
         verify_legacy(files)

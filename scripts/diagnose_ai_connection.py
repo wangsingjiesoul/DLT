@@ -11,7 +11,7 @@ from urllib.request import getproxies
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 if __name__ == '__main__':
-    from main import load_env_file
+    from dlt.config import load_env_file
     load_env_file()
     endpoint = urlsplit(os.getenv('AI_BASE_URL', ''))
     results = {'model_request_sent': False, 'credentials_transmitted': False,

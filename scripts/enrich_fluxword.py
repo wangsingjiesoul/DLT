@@ -40,8 +40,8 @@ def select_examples(raw: bytes, words: set[str]) -> dict[str,tuple[str,str]]:
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__); parser.add_argument('--apply',action='store_true');args=parser.parse_args()
-    import main as app
-    app.load_env_file()
+    from dlt.config import load_env_file
+    load_env_file()
     import psycopg
     url=os.environ.get('DATA_IMPORT_DATABASE_URL') or os.environ.get('DLT_DATABASE_URL')
     if not url: raise SystemExit('Configure DATA_IMPORT_DATABASE_URL or DLT_DATABASE_URL')

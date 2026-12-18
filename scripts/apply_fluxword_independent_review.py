@@ -9,10 +9,10 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 
 def main():
-    import main as app
+    from dlt.config import load_env_file
     import psycopg
     from psycopg import sql
-    app.load_env_file()
+    load_env_file()
     url=os.environ.get('DATA_IMPORT_DATABASE_URL') or os.environ.get('DLT_DATABASE_URL')
     statement=(ROOT/'deploy/sql/019_fluxword_independent_review.sql').read_text('utf-8')
     body=statement.replace('BEGIN;','',1).rsplit('COMMIT;',1)[0]

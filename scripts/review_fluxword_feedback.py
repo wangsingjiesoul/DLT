@@ -15,9 +15,9 @@ def main():
     args=parser.parse_args()
     if args.status and (not args.id or not args.resolution or len(args.resolution)>1000):
         parser.error('A status update requires --id and --resolution (1–1000 characters)')
-    import main as app
+    from dlt.config import load_env_file
     import psycopg
-    app.load_env_file()
+    load_env_file()
     url=os.environ.get('DATA_IMPORT_DATABASE_URL') or os.environ.get('DLT_DATABASE_URL')
     with psycopg.connect(url) as db:
         if args.status:

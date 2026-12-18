@@ -43,7 +43,7 @@ def sync(source: Path, destination: Path, *, frontend_only: bool = False) -> Non
         preserved = {name: digest for name, digest in manifest.items() if not name.startswith('web/')}
     elif manifest_path.exists():
         # The unified site owns the exam controller; upstream FluxWord does not ship it.
-        exam = 'backend/src/main/java/com/fluxword/exam/'
+        exam = ('backend/src/main/java/com/fluxword/exam/', 'backend/src/test/java/com/fluxword/exam/')
         if any(name.startswith(exam) for name in files):
             raise ValueError('上游源码与统一站点的公考模块冲突')
         preserved = {name: digest for name, digest in json.loads(manifest_path.read_text('utf-8')).items()

@@ -47,7 +47,8 @@ def select_additional_pairs(chinese,links,english,words,current):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--apply',action='store_true');args=parser.parse_args()
-    import main as app;app.load_env_file()
+    from dlt.config import load_env_file
+    load_env_file()
     import psycopg
     url=os.environ.get('DATA_IMPORT_DATABASE_URL') or os.environ.get('DLT_DATABASE_URL')
     with psycopg.connect(url) as db:

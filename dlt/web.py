@@ -10,9 +10,10 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Callable
-from urllib.parse import parse_qs, unquote, urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from .ai import AISelectionError
+from .site import REDIRECTS, resolve_static_path, security_headers
 from .data import load_draws
 from .database import latest_draw_overview
 from .predictor import generate_prediction, prediction_profile
@@ -25,67 +26,6 @@ from .gold_history import GoldHistoryError, HistoryQuery
 # 默认值对应“未启用 AI”的统计模式；主程序启用 AI 后会显式传入另一个标识。
 DEFAULT_PREDICTION_PROFILE = prediction_profile()
 DEFAULT_AI_FALLBACK_RETRY_SECONDS = 600
-
-def security_headers(*, fluxword: bool = False) -> list[tuple[str, str]]:
-    """返回每个响应都要携带的浏览器安全头。"""
-    policy = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'none'"
-    if fluxword:
-        policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
-    return [
-        ("Content-Security-Policy", policy),
-        ("X-Content-Type-Options", "nosniff"),
-        ("X-Frame-Options", "DENY"),
-        ("Referrer-Policy", "no-referrer"),
-        ("Permissions-Policy", "camera=(), microphone=(), geolocation=()"),
-        ("Cache-Control", "no-store"),
-    ]
-
-
-def resolve_static_path(web_root: Path, request_path: str) -> Path | None:
-    """解析页面与资源；FluxWord 使用独立目录，拒绝目录穿越。"""
-    path = unquote(request_path).split("?", 1)[0]
-    if "\\" in path or "\x00" in path or any(part in {".", ".."} for part in path.split("/")):
-        return None
-    pages = {"/": "home/index.html", "/index.html": "home/index.html",
-             "/flux-exam/": "flux-exam/index.html",
-             "/dlt/": "index.html", "/dlt/index.html": "index.html",
-             "/gold/": "gold.html", "/gold/index.html": "gold.html"}
-    relative = pages.get(path)
-    if path.startswith("/flux-exam/") and path != "/flux-exam/":
-        if path.removeprefix("/flux-exam/") not in {"index.html", "app.js", "training.js", "style.css", "training.css", "icons.svg"}:
-            return None
-        relative = path.lstrip("/")
-    elif path in {"/flux-word/", "/flux-word/index.html"}:
-        relative = "flux-word/index.html"
-    elif path.startswith("/flux-word/"):
-        asset = path.removeprefix("/flux-word/")
-        if not asset.startswith(("assets/", "icons/")):
-            return None
-        relative = "flux-word/" + asset
-    if relative is None:
-        # 子页面资源各有命名空间，避免首页和 DLT 的 app.js 相互覆盖。
-        for prefix, assets in (
-            ("/dlt/", {"styles.css", "app.js", "journal.js", "admin.js", "favicon.svg", "favicon.ico"}),
-            ("/gold/", {"styles.css", "gold.js", "gold-history.js", "favicon.svg", "favicon.ico"}),
-        ):
-            if path.startswith(prefix):
-                relative = path[len(prefix):]
-                if relative not in assets:
-                    return None
-                break
-        else:
-            # 保留原根路径资源，兼容已打开的旧页面及本机管理页。
-            relative = path.lstrip("/")
-    candidate = (web_root / relative).resolve()
-    root = web_root.resolve()
-    try:
-        candidate.relative_to(root)
-    except ValueError:
-        return None
-    if not candidate.is_file():
-        return None
-    return candidate
-
 
 def health_payload(draws: list[dict[str, Any]], service_status: dict[str, bool] | None = None) -> dict[str, Any]:
     """组合数据健康信息和主程序注入的非敏感运行模式。"""
@@ -189,13 +129,10 @@ def create_handler(
                     result["fluxwordSourceManifest"] = hashlib.sha256(manifest.read_bytes()).hexdigest()
                 self._send_json(result, head_only=head_only)
                 return
-            redirects = {"/dlt": "/dlt/", "/gold": "/gold/", "/flux-word": "/flux-word/",
-                         "/flux-exam": "/flux-exam/",
-                         "/gold.html": "/gold/", "/dlt/gold.html": "/gold/"}
-            if parsed.path in redirects:
+            if parsed.path in REDIRECTS:
                 self.send_response(HTTPStatus.PERMANENT_REDIRECT)
                 # 目标只来自固定表，不反射请求 URL 或 Host。
-                self.send_header("Location", redirects[parsed.path])
+                self.send_header("Location", REDIRECTS[parsed.path])
                 self.send_header("Content-Length", "0")
                 for key, value in security_headers():
                     self.send_header(key, value)

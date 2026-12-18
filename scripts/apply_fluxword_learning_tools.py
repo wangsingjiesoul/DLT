@@ -9,10 +9,10 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 
 def main():
-    import main as app
+    from dlt.config import load_env_file
     import psycopg
     from psycopg import sql
-    app.load_env_file()
+    load_env_file()
     url=os.environ.get('DATA_IMPORT_DATABASE_URL') or os.environ.get('DLT_DATABASE_URL')
     statement=(ROOT/'deploy/sql/018_fluxword_learning_tools.sql').read_text('utf-8')
     tables=['fluxword_users','fluxword_dictionary_words','fluxword_user_learning_progress','fluxword_user_books','fluxword_user_preferences','fluxword_user_practice_events']

@@ -127,8 +127,8 @@ def main():
     parser.add_argument('--verify', action='store_true', help='Restore into a newly created disposable database; requires CREATEDB')
     parser.add_argument('--verify-existing', type=Path)
     args = parser.parse_args()
-    import main as app
-    app.load_env_file()
+    from dlt.config import load_env_file
+    load_env_file()
     url = os.environ.get('DATA_IMPORT_DATABASE_URL') or os.environ.get('DLT_DATABASE_URL')
     if not url:
         raise RuntimeError('Configure DATA_IMPORT_DATABASE_URL or DLT_DATABASE_URL')

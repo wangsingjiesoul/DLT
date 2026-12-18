@@ -9,9 +9,27 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts.build_server_release import build_release
+from scripts.release_manifest import INCREMENTAL_SQL, RELEASE_FILES, SQL_FILES
 
 
 class ReleasePackageTests(unittest.TestCase):
+    def test_release_covers_routes_migrations_and_service_sources(self):
+        self.assertEqual(len(RELEASE_FILES), len(set(RELEASE_FILES)))
+        self.assertEqual(set(SQL_FILES), {p.name for p in Path('deploy/sql').glob('*.sql')})
+        self.assertEqual(sorted(INCREMENTAL_SQL), list(INCREMENTAL_SQL))
+        self.assertEqual(len(SQL_FILES), len({name.split('_')[0] for name in SQL_FILES}))
+        manifest = json.loads(Path('integrations/fluxword/source-manifest.json').read_text('utf-8'))
+        for source in Path('integrations/fluxword/backend/src').rglob('*.java'):
+            self.assertIn(source.relative_to('integrations/fluxword').as_posix(), manifest)
+        for source in Path('dlt').rglob('*.py'):
+            self.assertIn(source.as_posix(), RELEASE_FILES)
+        for source in Path('web').rglob('*'):
+            if source.is_file() and source.suffix in {'.js', '.css', '.html', '.ico', '.svg', '.png'}:
+                if source.is_relative_to('web/flux-word'):
+                    self.assertIn('web/' + source.relative_to('web/flux-word').as_posix(), manifest)
+                else:
+                    self.assertIn(source.as_posix(), RELEASE_FILES)
+
     def test_fixed_archives_and_metadata_are_replaced_without_new_version_paths(self):
         with tempfile.TemporaryDirectory() as temporary:
             output = Path(temporary)

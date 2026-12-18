@@ -6,7 +6,7 @@ import sys
 from urllib.parse import urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from dlt.web import resolve_static_path, security_headers
+from dlt.site import resolve_static_path, security_headers
 
 
 class Handler(BaseHTTPRequestHandler):
