@@ -1,0 +1,27 @@
+CSDN 发布说明
+
+正文文件：csdn-postgresql-ssh-jump-host.md
+配图目录：assets/csdn-postgresql-ssh/
+配图数量：7 张，均为已处理的公开版本。
+
+建议标题：
+Navicat 通过 SSH 跳板连接 PostgreSQL：双服务器配置与排障实录
+
+建议摘要：
+两台云服务器，一台作为 SSH 跳板，另一台通过 Docker 部署 PostgreSQL。本文记录本地 Navicat 通过内置 SSH 连接数据库的配置方法，以及端口超时、Docker/UFW 转发拦截、SSH 签名兼容、旧版客户端系统字段报错、数据库名填错和 public 模式建表权限不足等问题的定位与处理。客户端最终由 Navicat Premium 15 升级为 18。
+
+建议标签：
+PostgreSQL、Navicat、SSH、Docker、Linux
+
+发布步骤：
+1. 将 Markdown 正文放入 CSDN 的 Markdown 编辑器。
+2. 按正文图片出现的位置，上传配图目录中的对应图片。
+3. 用编辑器生成的图片地址替换 Markdown 中的本地 assets 图片路径。
+4. 预览代码块、表格、图片与参考资料后发布。
+
+说明：
+- 正文中的公网 IP 为文档示例地址；数据库名、账号、容器名和私钥路径均使用教学示例。
+- 配图已裁去或用实色遮盖真实公网 IP、库名、账号、主机标识、本地私钥路径、密码及无关连接信息，并重新保存为无原始图片元数据的 PNG。
+- 图片中的通用地址（如 0.0.0.0/0）、端口和业务表字段为教学内容，予以保留。
+- 最终使用 Navicat Premium 18 内置 SSH 隧道。排障时尝试过的外部 SSH 隧道和 DBeaver，不作为最终配置。
+- 包内只包含公开文章、发布说明和脱敏图片，不包含原始截图、项目配置或真实连接资料。
