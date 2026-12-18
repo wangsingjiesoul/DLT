@@ -90,7 +90,30 @@ async function wordBrief(token, day) {
 }
 
 async function examBrief(token) {
-  const exam = await readBrief("/flux-word/api/exam/overview", token);
+  const [exam, plan] = await Promise.all([
+    readBrief("/flux-word/api/exam/overview", token),
+    readBrief("/flux-word/api/exam/plan", token).catch(() => null)
+  ]);
+  if (plan) {
+    const {examDate, choiceGoal, essayGoal} = plan.settings;
+    if (examDate || choiceGoal || essayGoal) {
+      const progress = [];
+      if (choiceGoal) progress.push(`行测 ${plan.choices} / ${choiceGoal}`);
+      if (essayGoal) progress.push(`申论 ${plan.essays} / ${essayGoal}`);
+      let title = "今日计划";
+      if (examDate) {
+        if (plan.daysLeft === 0) title = "今天考试";
+        else if (plan.daysLeft < 0) title = "考试已结束";
+        else title = `距考试 ${plan.daysLeft} 天`;
+      }
+      return {
+        title,
+        detail:(progress.join(" · ") || `今日行测 ${exam.today} 题`) + `\n待纠错 ${exam.wrong} 题`,
+        value:Math.min(plan.choices, choiceGoal) + Math.min(plan.essays, essayGoal),
+        max:choiceGoal + essayGoal, label:"今日备考计划"
+      };
+    }
+  }
   if (!exam.total) return {title:"暂无行测题", detail:"进入知岸查看申论与答题记录"};
   return {
     title:`今日行测 ${exam.today} 题`,

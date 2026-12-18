@@ -8,8 +8,10 @@
   <link rel="icon" href="/home/favicon.svg">
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./training.css">
+  <link rel="stylesheet" href="./study-plan.css">
   <script src="./app.js" defer></script>
   <script src="./training.js" defer></script>
+  <script src="./study-plan.js" defer></script>
 </head>
 <body>
   <header>
@@ -39,6 +41,24 @@
     <p id="notice" role="status" hidden></p>
     <button id="reload" hidden>重新加载</button>
     <section id="catalog" hidden>
+      <section id="studyPlan" aria-label="考试倒计时和每日计划" hidden>
+        <div class="exam-date">
+          <strong id="countdown"></strong>
+          <span id="targetDate"></span>
+        </div>
+        <div id="dailyGoals">
+          <p id="planHint"></p>
+          <button id="dailyChoices" class="daily-goal" hidden>
+            <span>行测 <b></b></span><small></small>
+            <progress aria-label="今日行测进度"></progress>
+          </button>
+          <button id="dailyEssays" class="daily-goal" hidden>
+            <span>申论 <b></b></span><small></small>
+            <progress aria-label="今日申论进度"></progress>
+          </button>
+        </div>
+        <button id="editPlan" aria-haspopup="dialog">设置计划</button>
+      </section>
       <div class="course-bar">
         <nav aria-label="考试科目">
           <button data-course="choice" aria-pressed="true"><svg><use href="icons.svg#list-checks"/></svg>行测</button>
@@ -227,6 +247,28 @@
       <button id="moreHistory">更多记录</button>
     </section>
   </main>
+  <dialog id="studyDialog" aria-labelledby="studyTitle">
+    <form id="studyForm">
+      <div class="sheet-title">
+        <h2 id="studyTitle">备考计划</h2>
+        <button type="button" id="closeStudy" aria-label="关闭"><svg><use href="icons.svg#x"/></svg></button>
+      </div>
+      <div class="study-fields">
+        <label>考试日期<span>选填</span><input type="date" id="examDate" min="0001-01-01" max="9999-12-31"></label>
+        <div>
+          <label>每日行测题数<input type="number" id="choiceGoal" required min="0" max="200" step="1"></label>
+          <label>每日申论题数<input type="number" id="essayGoal" required min="0" max="10" step="1"></label>
+        </div>
+        <p>按北京时间统计全国题库。行测作答、申论提交后计入进度，同一天每题只算一次。填 0 可关闭该科目标。</p>
+        <p id="planError" role="alert" hidden></p>
+      </div>
+      <div class="sheet-title">
+        <button type="button" id="clearStudy">清空设置</button>
+        <button type="button" id="reloadStudy" hidden>载入最新计划</button>
+        <button class="primary" id="saveStudy">保存计划</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="drawDialog" aria-labelledby="drawTitle">
     <div class="sheet-title">
       <h2 id="drawTitle">随机刷题</h2>

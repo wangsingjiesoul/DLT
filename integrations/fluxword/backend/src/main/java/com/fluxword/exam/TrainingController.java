@@ -5,7 +5,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fluxword.entity.User;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,16 +40,6 @@ public class TrainingController {
         this.db = db;
         this.named = new NamedParameterJdbcTemplate(db);
         this.mapper = mapper;
-    }
-
-    @ExceptionHandler(ResponseStatusException.class)
-    public ResponseEntity<Void> status(ResponseStatusException error) {
-        return ResponseEntity.status(error.getStatusCode()).build();
-    }
-
-    @ExceptionHandler({HttpMessageNotReadableException.class, java.time.DateTimeException.class})
-    public ResponseEntity<Void> invalid() {
-        return ResponseEntity.badRequest().build();
     }
 
     private static ResponseStatusException bad() {

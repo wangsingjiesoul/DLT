@@ -282,6 +282,7 @@ async function loadCatalog(region) {
   $("paperSearch").hidden = papers.length<2;
   renderPapers();
   $("catalog").hidden = false;
+  studyPlan.refresh();
 }
 
 const randomBatchSize = 20;
@@ -305,13 +306,19 @@ function openPractice(scope, pages = [0], paging = false) {
     let rows = scope.rows;
     if (scope.adaptive) {
       const plan = new URLSearchParams({province,limit:$("planSize").value});
+      if (scope.daily) {
+        plan.set("province", "");
+        plan.set("daily", "true");
+        plan.set("limit", Math.min(20, scope.daily));
+        if (course !== "choice") scope.sourcePapers = await api("exam/papers");
+      }
       rows = await api(`exam/adaptive?${plan}`);
     } else if (!scope.random) {
       rows = await api(paper ? `exam/papers/${paper.id}` : `exam/practice?${params}`);
     }
     if (!rows.length) {
       if (!paging) await loadCatalog(province);
-      return message("当前范围已没有可练习的题目。");
+      return message(scope.daily ? "今天已练完所有可用的行测题。" : "当前范围已没有可练习的题目。");
     }
     const round = rows.map((q,i) => paper ? {...q,paper_id:paper.id} : {...q,position:i+1});
     if (scope.adaptive) {
@@ -336,8 +343,9 @@ function openPractice(scope, pages = [0], paging = false) {
     $("title").textContent = scope.random ? "行测随机练习" : paper?.title || point || category || (review === "wrong" ? "错题本" : "我的收藏");
     if (scope.random) $("origin").textContent = drawLabel(scope.random,rows.length);
     if (scope.adaptive) {
-      $("title").textContent = "行测自适应训练";
-      $("origin").textContent = `${province || "全国"} / 本轮 ${rows.length} 题`;
+      $("title").textContent = scope.daily ? "今日行测计划" : "行测自适应训练";
+      const region = scope.daily ? "全国" : province || "全国";
+      $("origin").textContent = `${region} / 本轮 ${rows.length} 题`;
     }
     $("again").hidden = !scope.random;
     $("catalog").hidden = true;
@@ -595,7 +603,7 @@ function renderQuestion(n, scroll = false) {
   $("material").hidden = !q.material;
   rich($("material"),q.material,q,pending);
   rich($("stem"),q.stem,q,pending);
-  const source = q.source_position && papers.find(p=>p.id===q.paper_id);
+  const source = q.source_position && (selection.sourcePapers || papers).find(p=>p.id===q.paper_id);
   $("source").textContent = source ? `${kinds[source.kind]} · ${source.title} · 第 ${q.source_position} 题` : "";
   $("options").replaceChildren(...letters.map(letter => {
     const button = document.createElement("button");

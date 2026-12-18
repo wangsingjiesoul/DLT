@@ -4,12 +4,12 @@
 
 ## 已有服务器升级
 
-升级前备份 **FluxWord 所在库**。已完成 020 的站点先补齐 `deploy/sql/022_fluxexam_national.sql`，再执行 `deploy/sql/023_fluxexam_essays.sql`。已执行 023 且已入库的站点只需同时更新 Python 和 Java 服务，沿用 `/flux-word/api/` 代理。登录 `/flux-exam/` 验证随机多选、末题返回、申论草稿、参考答案和答题记录。不要在已有库重跑 002。第三方试卷、配图和账号不随包分发。详细步骤见 [知岸题库](docs/fluxexam.md)。
+升级前备份 **FluxWord 所在库**。已完成 020 的站点先补齐 `deploy/sql/022_fluxexam_national.sql`，再执行 `deploy/sql/023_fluxexam_essays.sql`。已完成 023 的站点执行 `deploy/sql/024_fluxexam_study_plans.sql`，再同时更新 Python 和 Java 服务，沿用 `/flux-word/api/` 代理。登录 `/flux-exam/` 验证考试倒计时、行测与申论每日计划、草稿和答题记录。不要在已有库重跑 002。第三方试卷、配图和账号不随包分发。详细步骤见 [知岸题库](docs/fluxexam.md)。
 
 1. 停止旧应用任务，保存现有 `.env`、`runtime/admin_token`、FluxWord 数据卷及 `jwt.key`。在旧数据卷没有迁移核对前不要删除它。
 2. 将完整包解压到一个新目录。不要覆盖叠加旧源码目录，避免旧策略文件残留。迁入真实 `.env` 和密钥；保留原容器命名卷。
 3. 在目标 PostgreSQL 按顺序执行 `deploy/sql/006_postgres_cutover.sql`、`007_gold_history_ingestion.sql`、`008_fluxword_learning_details.sql`、`009_seed_fluxword_details.sql`、`010_fluxword_example_translations.sql` 、`011_seed_fluxword_translations.sql`、`012_fluxword_morphology.sql`、`013_seed_fluxword_morphology.sql`、`014_fluxword_spelling_shortcut.sql`、`015_fluxword_practice_events.sql` 、`016_seed_fluxword_additional_details.sql` 、`017_fluxword_custom_shortcuts.sql` 、`018_fluxword_learning_tools.sql` 和 `019_fluxword_independent_review.sql`。若黄金使用独立数据库，007 在黄金库执行，008–019 在 FluxWord 库执行。均可重复执行；当前配置数据库已执行 008–019，其他部署目标仍需核对。当前四本词书已导入，不需重放 004、005。
-4. 完成 019 后执行 020、可选的 021 样题、022、023。配置下面的数据库变量。使用从部署服务器可达的地址；本机 SSH 隧道的 `127.0.0.1:15432` 只适用于本机运行，不能用于 Docker 容器。密码含特殊字符时正确编码 PostgreSQL URL；JDBC 密码单独配置。
+4. 完成 019 后执行 020、可选的 021 样题、022、023、024。配置下面的数据库变量。使用从部署服务器可达的地址；本机 SSH 隧道的 `127.0.0.1:15432` 只适用于本机运行，不能用于 Docker 容器。密码含特殊字符时正确编码 PostgreSQL URL；JDBC 密码单独配置。
 
 ```dotenv
 DLT_DATABASE_URL=postgresql://USER:PASSWORD@DATABASE_HOST:5432/susoul
@@ -43,7 +43,7 @@ docker compose ps
 
 ## 全新空数据库
 
-按 001、002、003、006、007、008、010、012、014、015、017、018、019、020、022、023 顺序执行建表 SQL，再执行 004、005、009、011、013、016 数据 SQL，按需执行 021。001/002/003 只用于首次建表；006–023 可重复执行。生产应用不会自动建表或回退到 JSON/SQLite/H2。词库许可见 `docs/THIRD-PARTY-LICENSES.md`。
+按 001、002、003、006、007、008、010、012、014、015、017、018、019、020、022、023、024 顺序执行建表 SQL，再执行 004、005、009、011、013、016 数据 SQL，按需执行 021。001/002/003 只用于首次建表；006–024 可重复执行。生产应用不会自动建表或回退到 JSON/SQLite/H2。词库许可见 `docs/THIRD-PARTY-LICENSES.md`。
 
 ## 重新打包
 

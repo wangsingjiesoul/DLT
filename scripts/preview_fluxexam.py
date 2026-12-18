@@ -24,7 +24,10 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("Host") != "127.0.0.1:8037":
             return self.send_error(403)
         path = self.path.removeprefix("/flux-word")
-        if not (path.startswith("/api/exam/") or path in ("/api/auth/login", "/api/auth/register")):
+        summary = self.command == "GET" and urlsplit(path).path in {
+            "/api/learning/summary", "/api/account/preferences",
+        }
+        if not (summary or path.startswith("/api/exam/") or path in ("/api/auth/login", "/api/auth/register")):
             return self.send_error(404)
         size = int(self.headers.get("Content-Length", "0"))
         if not 0 <= size <= 131072:

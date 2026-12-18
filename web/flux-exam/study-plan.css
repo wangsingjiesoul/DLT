@@ -1,0 +1,49 @@
+#studyPlan {
+  display: grid;
+  grid-template-columns: minmax(155px, auto) 1fr auto;
+  align-items: center;
+  gap: 28px;
+  margin-top: 24px;
+  padding: 18px 24px;
+  color: #f6f6e9;
+  background: linear-gradient(110deg, #103d38, #175c51);
+  border-radius: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.exam-date { display: grid; gap: 4px; }
+#countdown { font: 600 22px/1.4 "Songti SC", SimSun, serif; color: #ffe2a8; }
+#targetDate, #planHint, .daily-goal small { color: #d2e5db; font-size: 13px; }
+#dailyGoals { display: flex; align-items: center; gap: 24px; min-width: 0; }
+.daily-goal {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 1fr auto;
+  text-align: left;
+  padding: 10px 8px;
+}
+.daily-goal b { font-size: 14px; margin-left: 6px; }
+.daily-goal progress { grid-column: 1/-1; margin: 2px 0 0; height: 5px; accent-color: #f6d497; }
+.daily-goal progress::-webkit-progress-bar { background: #ffffff38; }
+.daily-goal progress::-webkit-progress-value { background: #f6d497; }
+#editPlan { border: 1px solid #ffffff61; padding: 0 14px; font-size: 14px; }
+#studyPlan button:not(:disabled):hover { color: white; background: #ffffff18; }
+#studyPlan button:focus-visible { outline-color: #ffe2a8; outline-offset: 1px; }
+#studyDialog { padding: 0; border: 0; color: inherit; width: min(440px, 94vw); border-radius: 12px; }
+#studyDialog::backdrop { background: #10282294; }
+.study-fields { padding: 22px 24px; }
+.study-fields > div { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+.study-fields label { font-weight: 600; }
+.study-fields span { color: var(--muted); font-size: 13px; font-weight: 400; margin-left: 8px; }
+.study-fields input { font-weight: 400; width: 100%; }
+.study-fields p { color: var(--muted); font-size: 14px; line-height: 1.75; }
+#planError { margin-top: 10px; color: var(--red); }
+#studyDialog .sheet-title { flex-wrap: wrap; gap: 4px; }
+#reloadStudy { color: var(--ink); }
+@media (max-width: 880px) {
+  #studyPlan { grid-template-columns: 1fr auto; padding: 16px 18px; gap: 12px; margin-top: 16px; }
+  #editPlan { grid-area: 1/2; }
+  #dailyGoals { grid-column: 1/-1; gap: 8px; flex-wrap: wrap; }
+  .daily-goal { min-width: min(100%, 210px); padding: 6px 0; }
+  #countdown { font-size: 20px; }
+  .study-fields { padding: 18px 16px; }
+}

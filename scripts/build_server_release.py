@@ -24,6 +24,8 @@ from scripts.release_manifest import INCREMENTAL_SQL, OPTIONAL_SQL, RELEASE_FILE
 
 RELEASE_NAME = "dlt-server"
 FEATURES = [
+    "fluxexam-countdown-and-personal-daily-study-plan",
+    "shared-site-and-migration-manifests",
     "homepage-daily-learning-draw-and-gold-overview",
     "fluxexam-adaptive-practice-by-accuracy-and-time",
     "fluxexam-random-up-to-200-questions-with-lazy-content-batches",

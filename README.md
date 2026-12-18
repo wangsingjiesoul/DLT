@@ -10,7 +10,7 @@
 
 网页路由为 `/`、`/dlt/`、`/flux-word/`、`/gold/`、`/flux-exam/`。流词与知岸 API 由 Nginx 转发到同一个 Java 服务。
 
-首页「今日概览」展示最近开奖及首版留档核对状态、Au99.99 最近交易日收盘价和较前收涨跌幅。登录学习账号后还能查看流词当日目标、释义与拼写待练量、知岸行测进度和错题数。统计按北京时间和已同步记录计算。知岸行测支持按地区、错题与答题用时自适应组卷。
+首页「今日概览」展示最近开奖及首版留档核对状态、Au99.99 最近交易日收盘价和较前收涨跌幅。登录学习账号后还能查看流词当日目标、释义与拼写待练量、知岸行测进度和错题数。统计按北京时间和已同步记录计算。知岸支持考试倒计时、行测与申论每日计划。点击计划进度可以继续练习。已完成 023 的站点需在学习库执行 `deploy/sql/024_fluxexam_study_plans.sql`，再更新两个服务。
 
 FluxWord 卡片和拼写答案支持浏览器朗读，可选美式/英式，已有例句可单独朗读；无需 OSS 或语音密钥，详见 [发音说明](docs/fluxword-pronunciation.md)。
 
@@ -26,12 +26,10 @@ python main.py serve --no-scheduler --admin-port 0
 
 旧混合选号、证据门控、研究任务及增量更新包入口已经退役；原研究结果和额度记录保留在 `outputs`，恢复副本在项目外。密钥文件、配置 JSON、依赖/来源清单与审计报告不属于旧业务存储。
 
-验证：
+模块边界与发布清单见 [系统架构](docs/architecture.md)。在配置好测试库后可一次运行 Python、Node 和 Java 检查，详见下方命令。
 
 ```bash
-python scripts/check_postgres.py
-python scripts/check_postgres.py --java --maven mvn
-node --test tests/test_frontend.js tests/test_gold_history_frontend.js
+python scripts/check_postgres.py --all
 python scripts/verify_postgres_cutover.py
 python scripts/build_server_release.py
 ```

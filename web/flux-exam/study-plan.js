@@ -1,0 +1,147 @@
+"use strict";
+
+const studyPlan = (() => {
+  const panel = $("studyPlan");
+  const dialog = $("studyDialog");
+  const edit = $("editPlan");
+  const choices = $("dailyChoices");
+  const essays = $("dailyEssays");
+  const error = $("planError");
+  let current;
+  let revision = 0;
+  let editingVersion;
+  let saving = false;
+
+  function goal(button, done, target, action, available = true) {
+    button.hidden = !target;
+    if (!target) return;
+    const remaining = target - done;
+    button.querySelector("b").textContent = `${done} / ${target} 题`;
+    const meter = button.querySelector("progress");
+    meter.max = target;
+    meter.value = Math.min(done, target);
+    button.disabled = remaining <= 0 || !available;
+    const label = button.querySelector("small");
+    if (remaining <= 0) label.textContent = "已完成";
+    else if (!available) label.textContent = "今日暂无可练题";
+    else label.textContent = action + " ›";
+  }
+
+  function show(plan) {
+    current = plan;
+    const {examDate, choiceGoal, essayGoal} = plan.settings;
+    const left = plan.daysLeft;
+    let title = "今日计划";
+    if (examDate) {
+      if (left === 0) title = "今天考试";
+      else if (left < 0) title = "考试已结束";
+      else title = `距考试 ${left} 天`;
+    }
+    $("countdown").textContent = title;
+    $("targetDate").textContent = examDate ? `${examDate} 考试` : `${plan.today} · 北京时间`;
+    const hasGoals = choiceGoal || essayGoal;
+    $("planHint").hidden = !!hasGoals;
+    $("planHint").textContent = `今日已做行测 ${plan.choices} 题，提交申论 ${plan.essays} 题`;
+    goal(choices, plan.choices, choiceGoal, `练 ${Math.min(20, choiceGoal - plan.choices)} 题`);
+    goal(essays, plan.essays, essayGoal, "去作答", !!plan.nextEssay);
+    edit.textContent = examDate || hasGoals ? "调整计划" : "设置计划";
+    panel.hidden = false;
+  }
+
+  async function refresh() {
+    if (!sessionToken || dialog.open || saving) return;
+    const request = ++revision;
+    try {
+      const plan = await api("exam/plan");
+      if (request === revision) show(plan);
+    } catch {
+      if (request !== revision) return;
+      current = null;
+      $("countdown").textContent = "今日计划";
+      $("targetDate").textContent = "";
+      choices.hidden = essays.hidden = true;
+      $("planHint").hidden = false;
+      $("planHint").textContent = "计划暂时无法读取，仍可正常练习。";
+      edit.textContent = "重新加载";
+      panel.hidden = false;
+    }
+  }
+
+  function fill(settings) {
+    editingVersion = settings.version;
+    $("examDate").value = settings.examDate || "";
+    $("choiceGoal").value = settings.choiceGoal;
+    $("essayGoal").value = settings.essayGoal;
+    error.hidden = $("reloadStudy").hidden = true;
+    $("saveStudy").disabled = false;
+  }
+
+  edit.onclick = () => {
+    if (!current) return refresh();
+    revision++;
+    fill(current.settings);
+    dialog.showModal();
+  };
+  $("clearStudy").onclick = () => {
+    $("examDate").value = "";
+    $("choiceGoal").value = $("essayGoal").value = "0";
+  };
+  $("closeStudy").onclick = () => dialog.close();
+  dialog.addEventListener("cancel", event => {
+    if (saving) event.preventDefault();
+  });
+  $("reloadStudy").onclick = async () => {
+    $("reloadStudy").disabled = true;
+    const request = ++revision;
+    try {
+      const latest = await api("exam/plan");
+      if (request !== revision || !dialog.open) return;
+      show(latest);
+      fill(latest.settings);
+    } catch {
+      error.textContent = "读取失败，请重试。";
+    } finally {
+      $("reloadStudy").disabled = false;
+    }
+  };
+  $("studyForm").onsubmit = async event => {
+    event.preventDefault();
+    if (saving || $("saveStudy").disabled) return;
+    saving = dialog.inert = true;
+    error.hidden = true;
+    try {
+      const plan = await api("exam/plan", {
+        examDate: $("examDate").value || null,
+        choiceGoal: $("choiceGoal").valueAsNumber,
+        essayGoal: $("essayGoal").valueAsNumber,
+        version: editingVersion
+      }, "PUT");
+      show(plan);
+      dialog.close();
+    } catch (err) {
+      const conflict = err.status === 409;
+      $("reloadStudy").hidden = !conflict;
+      $("saveStudy").disabled = conflict;
+      error.hidden = false;
+      error.textContent = conflict
+        ? "计划已在其他页面更新。载入最新计划会替换这里的输入。"
+        : "保存未确认，请检查网络后重试。";
+    } finally {
+      saving = dialog.inert = false;
+    }
+  };
+
+  choices.onclick = () => openPractice({adaptive:true, daily:current.settings.choiceGoal - current.choices});
+  essays.onclick = () => openEssay([current.nextEssay]);
+  const visible = () => !document.hidden && !$("catalog").hidden;
+  document.addEventListener("visibilitychange", () => {
+    if (visible()) refresh();
+  });
+  window.addEventListener("pageshow", event => {
+    if (event.persisted && visible()) refresh();
+  });
+  setInterval(() => {
+    if (visible() && current && current.today !== todayCN()) refresh();
+  }, 30000);
+  return {refresh};
+})();

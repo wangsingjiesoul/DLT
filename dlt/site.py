@@ -11,7 +11,7 @@ PAGES = {
     "gold": ("/gold/", "gold.html", ("styles.css", "gold.js", "gold-history.js", "favicon.svg", "favicon.ico")),
     "fluxword": ("/flux-word/", "flux-word/index.html", ()),
     "fluxexam": ("/flux-exam/", "flux-exam/index.html", (
-        "app.js", "training.js", "style.css", "training.css", "icons.svg",
+        "app.js", "training.js", "study-plan.js", "style.css", "training.css", "study-plan.css", "icons.svg",
     )),
 }
 ROUTES = {key: page[0] for key, page in PAGES.items()}

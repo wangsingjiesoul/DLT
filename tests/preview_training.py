@@ -29,6 +29,15 @@ def check():
           VALUES (%s,2,'归纳概括','测试题','参考作答')
           """,(second,))
     endpoint=f"exam/essays/{q}"
+    study = "exam/plan"
+    settings = dict(examDate=None, choiceGoal=5, essayGoal=1, version=0)
+    initial = request(study, token, settings, "PUT")
+    assert initial["nextEssay"]["id"] in {item["id"] for item in request("exam/essays", token)}
+    assert request(study, token, settings, "PUT") == initial
+    request(study, token, dict(settings, choiceGoal=6), "PUT", 409)
+    request(study, token, dict(settings, essayGoal=11), "PUT", 400)
+    request(study, token, dict(settings, examDate="bad"), "PUT", 400)
+    assert request(study, other["token"])["settings"]["version"] == 0
     assert "reference_text" not in request(endpoint,token)
     request(endpoint,other["token"],expected=404)
     draw=dict(subject="essay",regions=["河南","国考"],categories=["归纳概括"],onlyNew=True,limit=10)
@@ -42,10 +51,14 @@ def check():
     draft=dict(body="第一版",marks=[],elapsedMs=5000,version=0)
     request(endpoint,other["token"],draft,expected=404)
     assert request(endpoint,token,draft)["version"]==1
+    assert request(study, token)["essays"] == 0
+    assert request(study, token)["nextEssay"]["id"] == q
     request(endpoint,token,draft,expected=409)
     submit=dict(draft,body="最终版",version=1,elapsedMs=7250,eventId=str(uuid4()))
     result=request(endpoint,token,submit)
     assert request(endpoint,token,submit)==result
+    assert request(study, token)["essays"] == 1
+    assert request(study, token)["nextEssay"] is None
     request(endpoint,token,dict(submit,body="其他内容"),expected=409)
     assert request(endpoint,token)["body"]==""
     assert not request("exam/random",token,draw)["rows"]
@@ -92,6 +105,8 @@ def check():
         assert selected[0]["id"] == question_id and selected[0]["reason"] == reason
         assert not any("answer" in item or "explanation" in item for item in selected)
     assert request("exam/overview",token) == dict(overview,done=1,today=1)
+    assert request(study, token)["choices"] == 1
+    assert all(row["id"] != question_id for row in request(plan+"&daily=true", token))
     assert all(item["id"] != question_id for item in request(plan,other["token"]))
     assert request("exam/overview",other["token"])["done"] == 0
     print("OK: 200-question limit, metadata-only random draw, bounded and isolated content requests")

@@ -1,0 +1,92 @@
+package com.fluxword.exam;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+@SpringBootTest(properties = {"app.jwt-secret=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="})
+@AutoConfigureMockMvc
+@Transactional
+class StudyPlanIntegrationTest {
+    @Autowired JdbcTemplate db;
+    @Autowired PracticeRepository practice;
+    @Autowired StudyPlanService plans;
+
+    private static final ZoneId BEIJING = ZoneId.of("Asia/Shanghai");
+
+    private long account() {
+        return db.queryForObject("INSERT INTO fluxword_users(username,password) VALUES (?,'test') RETURNING id",
+                Long.class, UUID.randomUUID().toString());
+    }
+
+    @Test void countdownHandlesExamDayAndPastDates() {
+        long uid = account();
+        LocalDate today = LocalDate.now(BEIJING);
+        long version = 0;
+        for (int offset : new int[]{3,0,-1}) {
+            var settings = new StudyPlanService.Settings(today.plusDays(offset), 20, 1, version++);
+            assertThat(plans.save(uid, settings).daysLeft()).isEqualTo((long) offset);
+            assertThat(plans.save(uid, settings).settings().version()).isEqualTo(version);
+        }
+        assertThat(plans.save(uid, new StudyPlanService.Settings(null,0,0,version)).daysLeft()).isNull();
+    }
+
+    @Test void anotherAccountAndStaleWritesCannotChangeThePlan() {
+        long uid = account();
+        plans.save(uid, new StudyPlanService.Settings(null,10,1,0L));
+        assertThat(plans.read(account()).settings().version()).isZero();
+        assertThatThrownBy(() -> plans.save(uid, new StudyPlanService.Settings(null,20,1,0L)))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("409");
+        assertThat(plans.read(uid).settings().choiceGoal()).isEqualTo(10);
+    }
+
+    @Test void dailyCountsRespectBeijingMidnightAndExcludeDraftsAndDuplicates() {
+        long uid = account();
+        plans.save(uid, new StudyPlanService.Settings(null,10,1,0L));
+        long paper = db.queryForObject("""
+            SELECT fluxexam_import('{"key":"plan","title":"练习","province":"河南","year":2026,
+            "examType":"省考","level":"通用","source":"test","kind":"original","questions":[
+            {"category":"数量","point":"计算","stem":"1+1","options":["1","2","3","4"],"answer":"B","explanation":"2"}]}'::jsonb,?)
+            """, Long.class, uid);
+        long essay = db.queryForObject("""
+            WITH paper AS (
+                INSERT INTO fluxexam_essay_papers(owner_id,source_path,source_sha,title,province,exam_year,level,materials,published)
+                VALUES (?,'fixture',repeat('a',64),'测试','河南',2026,'测试','["材料"]',true) RETURNING id
+            )
+            INSERT INTO fluxexam_essay_questions(paper_id,position,category,prompt,reference_text)
+            SELECT id,1,'归纳概括','题干','参考' FROM paper RETURNING id
+            """, Long.class, uid);
+        db.update("INSERT INTO fluxexam_essay_drafts(user_id,question_id,body) VALUES (?,?,'草稿')",uid,essay);
+        assertThat(plans.read(uid).essays()).isZero();
+        assertThat(plans.read(uid).nextEssay().id()).isEqualTo(essay);
+        var midnight = LocalDate.now(BEIJING).atStartOfDay(BEIJING).toOffsetDateTime();
+        for (int seconds : new int[]{-1,0,1}) {
+            db.update("""
+                INSERT INTO fluxexam_attempts(user_id,event_id,paper_id,question_id,choice,correct,elapsed_ms,created_at)
+                SELECT ?,?,paper_id,question_id,'A',false,3000,? FROM fluxexam_paper_questions WHERE paper_id=?
+                """,uid,UUID.randomUUID(),midnight.plusSeconds(seconds),paper);
+            db.update("""
+                INSERT INTO fluxexam_essay_attempts(user_id,question_id,event_id,body,elapsed_ms,created_at)
+                VALUES (?,?,?,'答卷',12000,?)
+                """,uid,essay,UUID.randomUUID(),midnight.plusSeconds(seconds));
+            var plan = plans.read(uid);
+            assertThat(plan.choices()).isEqualTo(seconds < 0 ? 0 : 1);
+            assertThat(plan.essays()).isEqualTo(plan.choices());
+            assertThat(practice.adaptive(uid, "河南", 20, true)).hasSize(seconds < 0 ? 1 : 0);
+        }
+        assertThat(plans.read(uid).nextEssay()).isNull();
+        assertThat(practice.adaptive(uid, "河南", 20, false)).hasSize(1);
+    }
+}

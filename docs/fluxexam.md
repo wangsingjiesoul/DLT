@@ -1,5 +1,13 @@
 # 知岸 · 行测与申论
 
+## 考试倒计时与每日计划
+
+登录后点击题库顶部「设置计划」。考试日期选填，按北京时间显示剩余自然日、考试当天和已结束状态。行测目标为每天 0–200 题，申论为 0–10 题，0 表示关闭该科目标。日期和目标按账号同步。「清空设置」需点「保存计划」才生效。调整设置后当天已做题量继续有效。
+
+每日计划统计账号可见的全国题库。行测按当天作答过的题目 ID 去重，点击进度可直接开始下一组，最多 20 题，跳过当天已练题目。申论以正式提交计数，点击进度会优先打开当天未提交的最近云端草稿，再安排未做题和较早练过的题。普通专项、随机练习和错题本中的作答同样计入。题库下方的地区筛选只影响常规练习。
+
+计划接口为 `GET /api/exam/plan`、`PUT /api/exam/plan`，网页统一使用 `/flux-word/api/` 代理。保存时带上读取到的版本号。其他设备先保存时会提示冲突，可先保留输入，或载入最新计划后重新编辑。
+
 ## 练习与复盘
 
 行测题库的「自适应训练」按当前地区组卷，每组最多 20 题。初次练习会分散到不同题型。之后按每道题的最近一次作答统计，交替安排错题、同考点新题、上次答对但超过 90 秒的题和其他新题，题量不足时用已答对的题补足。90 秒是练习提示，判分仍只看选项。
@@ -14,7 +22,7 @@
 
 `/flux-exam/` 登录后先展示题库，默认河南，支持国考、全国专项及按地区选择。可按年份或关键词找卷，专项每组最多 50 题，按题目 ID 翻组。整卷保留来源顺序号，跳号表示题目未收录。支持共享材料、可放大图片、Markdown 表格和图片形式的公式。原始 LaTeX 和非单选题不作为已支持的题型。
 
-`/flux-word/api/exam/` 复用已有 Nginx 代理、Java 服务和 FluxWord JWT。正式站点需要 HTTPS。已执行 020 的站点需执行 022、023 并同步升级 Python 页面和 Java 服务。`GET /api/exam/catalog` 统计可见题目的分类、知识点和个人进度。`GET /api/exam/practice` 按 `province`、`category`、`point`、`mode`、`after` 和 `limit` 返回对应题目，不包含答案和解析。图片请求须登录并匹配试卷、题号及摘要，解析图片还须有作答记录。
+`/flux-word/api/exam/` 复用已有 Nginx 代理、Java 服务和 FluxWord JWT。正式站点需要 HTTPS。已执行 020 的站点需执行 022、023、024 并同步升级 Python 页面和 Java 服务。`GET /api/exam/catalog` 统计可见题目的分类、知识点和个人进度。`GET /api/exam/practice` 按 `province`、`category`、`point`、`mode`、`after` 和 `limit` 返回对应题目，不包含答案和解析。图片请求须登录并匹配试卷、题号及摘要，解析图片还须有作答记录。
 
 ## 建表
 
@@ -24,6 +32,7 @@
 2. `deploy/sql/021_seed_fluxexam_henan.sql`：可选，导入一套原创练习，非官方试题。使用与 020 相同的数据库角色。函数默认不授权 PUBLIC。
 3. `deploy/sql/022_fluxexam_national.sql`：必需，增加题图表和上游顺序号。独立应用角色还需要 `fluxexam_assets` 的 SELECT 权限。
 4. `deploy/sql/023_fluxexam_essays.sql` 新增申论试卷、问题、草稿、历史作答和时间索引。独立应用角色需对申论表有 SELECT 权限，对草稿有 INSERT、UPDATE 权限，对历史作答有 INSERT 权限及对应序列的 USAGE 权限。
+5. `deploy/sql/024_fluxexam_study_plans.sql` 新增个人计划表。独立应用角色需要对 `fluxexam_study_plans` 有 SELECT、INSERT、UPDATE 权限。
 
 全新站点的完整顺序见 `PACKAGING.md`。如迁移角色与 Java 运行角色不同，给后者授予公考表和视图 SELECT、attempts 表 INSERT、favorites 表 INSERT/DELETE、attempts 的 id 序列 USAGE。当前判分和收藏使用行锁，还需对试卷、来源、关联表、题目表各有至少一列的 UPDATE 权限。不要把数据库凭据交给浏览器。
 
