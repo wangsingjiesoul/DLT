@@ -63,6 +63,17 @@
           <select id="province" aria-label="试卷地区"></select>
         </div>
       </div>
+      <section id="adaptive" aria-labelledby="adaptiveTitle" hidden>
+        <div class="plan-heading">
+          <h2 id="adaptiveTitle">自适应训练</h2>
+          <p id="planSummary"></p>
+        </div>
+        <div id="focusPoints"></div>
+        <div class="plan-actions">
+          <select id="planSize" aria-label="自适应训练题数"></select>
+          <button id="startPlan" class="primary">开始训练<svg><use href="icons.svg#arrow-right"/></svg></button>
+        </div>
+      </section>
       <div class="library">
         <section>
           <div class="section-title">
@@ -124,6 +135,7 @@
               <span class="watch"><svg><use href="icons.svg#clock"/></svg><time id="liveTimer">00:00</time></span>
               <button id="star" aria-pressed="false"><svg><use href="icons.svg#bookmark"/></svg></button>
             </div>
+            <p id="planReason" hidden></p>
             <blockquote id="material" hidden></blockquote>
             <h2 id="stem"></h2>
             <div id="options"></div>
@@ -144,6 +156,7 @@
         <aside>
           <div class="total"><strong>答题卡</strong><span id="count"></span></div>
           <progress id="progress" aria-label="答题进度"></progress>
+          <p id="planResult" role="status" hidden></p>
           <div id="grid"></div>
           <div id="batches" hidden>
             <button id="earlier" title="上一组" aria-label="上一组"><svg><use href="icons.svg#chevron-left"/></svg></button>

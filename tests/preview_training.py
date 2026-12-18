@@ -80,6 +80,20 @@ def check():
     request(batch,token,dict(questions=[dict(ref,id=question_id+1000000)]),expected=404)
     request(batch,token,dict(questions=[dict(ref,id=question_id+i) for i in range(21)]),expected=400)
     request(batch,token,dict(questions=[ref,ref]),expected=400)
+    overview = request("exam/overview",token)
+    assert overview["today"] == overview["wrong"] == 0
+    plan = "exam/adaptive?limit=5"
+    request("exam/adaptive?limit=21",token,expected=400)
+    answer_path = f"exam/papers/{paper_id}/{question_id}/answer"
+    for choice,elapsed,reason in [("A",5000,"retry"),("C",91000,"speed")]:
+        request(answer_path,token,dict(choice=choice,elapsedMs=elapsed,eventId=str(uuid4())))
+        selected = request(plan,token)
+        assert len({item["id"] for item in selected}) == len(selected) <= 5
+        assert selected[0]["id"] == question_id and selected[0]["reason"] == reason
+        assert not any("answer" in item or "explanation" in item for item in selected)
+    assert request("exam/overview",token) == dict(overview,done=1,today=1)
+    assert all(item["id"] != question_id for item in request(plan,other["token"]))
+    assert request("exam/overview",other["token"])["done"] == 0
     print("OK: 200-question limit, metadata-only random draw, bounded and isolated content requests")
     print("OK: isolated drafts, stale-version rejection, idempotent submission, recorded time and date, unseen filter")
 

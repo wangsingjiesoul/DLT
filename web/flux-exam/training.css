@@ -7,6 +7,35 @@
 .course-actions{gap:6px}
 #draw{min-height:40px}
 .course-bar+.paper-head{margin-top:25px}
+#adaptive{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+  gap:0 24px;margin-bottom:20px;padding:20px 24px;
+  background:#e4f1eb;border-left:4px solid var(--ink);border-radius:0 9px 9px 0;
+}
+.plan-heading h2{margin:0 0 5px;font-size:19px;color:var(--ink)}
+#planSummary,#planReason,#planResult{color:#395e56;font-size:14px;line-height:1.7}
+.plan-actions{grid-area:1/2;display:flex;gap:10px}
+.plan-actions select{min-height:44px}
+#focusPoints{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#focusPoints:not(:empty){border-top:1px solid #c4dbd1;margin-top:15px;padding-top:12px}
+button.focus-point{
+  display:grid;justify-content:stretch;gap:3px;line-height:1.55;text-align:left;
+  overflow-wrap:anywhere;padding:6px 8px;
+}
+button.focus-point:hover:not(:disabled){background:#ffffffb0}
+.focus-point strong{color:var(--ink)}
+.focus-point small,.focus-point span{font-size:13px;color:#3e6058}
+#planReason{margin-top:10px;color:#884820}
+#planResult{padding:12px;background:var(--mint);margin-top:12px}
+@media(max-width:800px){
+  #adaptive{display:flex;flex-direction:column;align-items:stretch;padding:16px}
+  .plan-actions{margin-top:14px}
+  .plan-actions button{flex:1}
+  #focusPoints{grid-template-columns:1fr;gap:5px}
+  button.focus-point{grid-template-columns:minmax(0,1fr) auto;padding:5px 0}
+  .focus-point small{max-width:50vw}
+  .focus-point span{grid-column:1/-1}
+}
 .watch{margin-left:auto;color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums;gap:5px}
 .watch svg{width:16px}
 #star{margin-left:0}

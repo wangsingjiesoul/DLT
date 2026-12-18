@@ -60,23 +60,82 @@ public class FluxExamController {
         """ + VISIBLE + """
             AND (?='' OR p.province=?)
             ORDER BY q.id,p.exam_year DESC,p.id
+        ), latest AS (
+            SELECT DISTINCT ON (question_id) question_id,correct,elapsed_ms,created_at
+            FROM fluxexam_attempts WHERE user_id=? ORDER BY question_id,id DESC
         ), practice AS (
-            SELECT v.*,g.correct AS last_correct,f.user_id IS NOT NULL AS favorite
+            SELECT v.*,g.correct AS last_correct,g.elapsed_ms,g.created_at,f.user_id IS NOT NULL AS favorite
             FROM visible v
-            LEFT JOIN fluxexam_progress g ON g.question_id=v.id AND g.user_id=?
+            LEFT JOIN latest g ON g.question_id=v.id
             LEFT JOIN fluxexam_favorites f ON f.question_id=v.id AND f.user_id=?
+        )
+        """;
+
+    @GetMapping("/overview")
+    public Map<String,Object> overview(@RequestAttribute("user") User user) {
+        return db.queryForMap(CATALOG + """
+            SELECT count(*) AS total, count(last_correct) AS done,
+                   count(*) FILTER (WHERE last_correct=false) AS wrong,
+                   count(*) FILTER (WHERE (created_at AT TIME ZONE 'Asia/Shanghai')::date =
+                       (now() AT TIME ZONE 'Asia/Shanghai')::date) AS today
+            FROM practice
+            """, user.getId(), "", "", user.getId(), user.getId());
+    }
+
+    private static final String PROFILE = """
+        , profile AS (
+            SELECT category,knowledge_point,count(*) AS total,count(last_correct) AS done,
+                   count(*) FILTER (WHERE last_correct=false) AS wrong,
+                   count(*) FILTER (WHERE favorite) AS saved,
+                   count(*) FILTER (WHERE last_correct AND elapsed_ms>90000) AS slow,
+                   round(avg(elapsed_ms)/1000,1) AS seconds
+            FROM practice GROUP BY category,knowledge_point
         )
         """;
 
     @GetMapping("/catalog")
     public List<Map<String,Object>> catalog(@RequestAttribute("user") User user,
                                            @RequestParam(defaultValue="") String province) {
-        return db.queryForList(CATALOG + """
-            SELECT category,knowledge_point,count(*) AS total,count(last_correct) AS done,
-                   count(*) FILTER (WHERE last_correct=false) AS wrong,
-                   count(*) FILTER (WHERE favorite) AS saved
-            FROM practice GROUP BY category,knowledge_point ORDER BY category,knowledge_point
+        return db.queryForList(CATALOG + PROFILE + """
+            SELECT * FROM profile ORDER BY category,knowledge_point
             """, user.getId(), province, province, user.getId(), user.getId());
+    }
+
+    @GetMapping("/adaptive")
+    public List<Map<String,Object>> adaptive(@RequestAttribute("user") User user,
+            @RequestParam(defaultValue="") String province, @RequestParam(defaultValue="10") int limit) {
+        if (limit < 1 || limit > 20) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        // Interleave errors, related new questions, slow answers and exploration.
+        // A sparse bucket gives up its slots to the other buckets.
+        return db.queryForList(CATALOG + PROFILE + """
+            , candidates AS (
+                SELECT v.*, (2.0*p.wrong+p.slow)/(p.done+2) AS priority,
+                       CASE WHEN v.last_correct=false THEN 'retry'
+                            WHEN v.last_correct IS NULL AND p.wrong+p.slow>0 THEN 'related'
+                            WHEN v.elapsed_ms>90000 THEN 'speed'
+                            WHEN v.last_correct IS NULL THEN 'new'
+                            ELSE 'review' END AS reason
+                FROM practice v JOIN profile p USING (category,knowledge_point)
+            ), spread AS (
+                SELECT *,row_number() OVER (
+                    PARTITION BY reason,category ORDER BY priority DESC,created_at ASC,random()
+                ) AS turn
+                FROM candidates
+            ), ranked AS (
+                SELECT *,row_number() OVER (
+                    PARTITION BY reason ORDER BY turn,priority DESC,random()
+                ) AS slot
+                FROM spread
+            )
+            SELECT id,paper_id,category,source_position,favorite,last_correct,reason
+            FROM ranked
+            ORDER BY CASE reason WHEN 'retry' THEN 3*(slot-1)
+                                 WHEN 'related' THEN 3*(slot-1)+1
+                                 WHEN 'speed' THEN 6*(slot-1)+2
+                                 WHEN 'new' THEN 6*(slot-1)+5
+                                 ELSE 1000+slot END
+            LIMIT ?
+            """, user.getId(), province, province, user.getId(), user.getId(), limit);
     }
 
     @GetMapping("/practice")
@@ -98,7 +157,8 @@ public class FluxExamController {
             """ + filter + """
                 ORDER BY v.id LIMIT ?
             )
-            SELECT v.*,q.stem,m.content AS material,
+            SELECT v.id,v.category,v.knowledge_point,v.paper_id,v.exam_year,v.source_position,
+                   v.last_correct,v.favorite,q.stem,m.content AS material,
                    q.options->>0 AS a,q.options->>1 AS b,q.options->>2 AS c,q.options->>3 AS d
             FROM batch v JOIN fluxexam_questions q ON q.id=v.id
             LEFT JOIN fluxexam_materials m ON m.id=q.material_id
