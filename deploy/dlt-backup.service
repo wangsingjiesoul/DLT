@@ -1,0 +1,16 @@
+[Unit]
+Description=DLT PostgreSQL backup
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=/opt/dlt
+EnvironmentFile=/opt/dlt/.env
+ExecStart=/opt/dlt/.venv/bin/python /opt/dlt/scripts/postgres_backup.py --directory /var/backups/dlt
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/var/backups/dlt
