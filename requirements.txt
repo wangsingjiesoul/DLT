@@ -1,0 +1,3 @@
+lunar-python==1.4.9
+psycopg[binary]==3.3.9
+psycopg-pool==3.3.0
