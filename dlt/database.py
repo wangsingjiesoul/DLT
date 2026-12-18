@@ -50,6 +50,21 @@ def connection(*, autocommit=False):
         yield db
 
 
+def latest_draw_overview():
+    """首页只查最新一期及其首版留档的最后一次核对结果。"""
+    with connection() as db:
+        return db.execute("""
+            SELECT d.issue, to_char(d.draw_date, 'YYYY-MM-DD') AS date,
+                   p.id IS NOT NULL AS archived, e.status
+            FROM (SELECT issue, draw_date FROM dlt_draws ORDER BY draw_date DESC LIMIT 1) d
+            LEFT JOIN dlt_predictions p ON p.target_issue=d.issue AND p.version=1
+            LEFT JOIN LATERAL (
+                SELECT status FROM dlt_prediction_evaluations
+                WHERE prediction_id=p.id ORDER BY revision DESC LIMIT 1
+            ) e ON true
+        """).fetchone()
+
+
 def load_draws():
     with connection() as db:
         rows = db.execute("SELECT * FROM dlt_draws ORDER BY draw_date DESC, issue DESC").fetchall()

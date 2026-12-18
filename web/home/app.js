@@ -25,6 +25,138 @@ function updateTime() {
 updateTime();
 setInterval(updateTime, 30000);
 
+const refreshBrief = document.querySelector("#refresh-brief");
+const beijingDay = new Intl.DateTimeFormat("sv-SE", {timeZone:"Asia/Shanghai"});
+const signedOut = new Map(["word", "exam"].map(name => {
+  const el = document.getElementById(name + "-brief");
+  return [el, el.textContent];
+}));
+let briefVersion = 0;
+let briefDay;
+
+function learningToken() {
+  try {
+    return localStorage.getItem("fluxword_token");
+  } catch {
+    return null;
+  }
+}
+
+async function readBrief(path, token) {
+  const response = await fetch(path, {
+    headers: token ? {Authorization: `Bearer ${token}`} : {},
+    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10000)
+  });
+  if (!response.ok) throw Object.assign(new Error(), {status:response.status});
+  return response.json();
+}
+
+async function drawBrief() {
+  const {draw} = await readBrief("/api/history/overview");
+  if (!draw) return {title:"暂无开奖", detail:"等待第一期开奖记录"};
+  const states = {matched:"已复盘", date_conflict:"日期待核对"};
+  const status = states[draw.status] || (draw.archived ? "待复盘" : "本期无留档");
+  return {title:`第 ${draw.issue} 期`, detail:`${draw.date} 开奖 · ${status}`};
+}
+
+async function goldBrief() {
+  const {items} = await readBrief("/api/gold/history?page_size=2&order=desc");
+  if (!items.length) return {title:"暂无日线", detail:"等待首个交易日收盘数据"};
+  const close = Number(items[0].close_price);
+  const previous = Number(items[1]?.close_price);
+  if (!(close > 0)) throw new Error();
+  const change = previous > 0 ? (close / previous - 1).toLocaleString("zh-CN", {
+    style:"percent", signDisplay:"exceptZero", minimumFractionDigits:2
+  }) : "";
+  return {
+    title:`${close.toFixed(2)} 元 / 克`,
+    detail:`${items[0].trade_date} 收盘\nAu99.99` + (change ? ` · 较前收 ${change}` : "")
+  };
+}
+
+async function wordBrief(token, day) {
+  const dayStart = Date.parse(day + "T00:00:00+08:00");
+  const params = new URLSearchParams({dayStart, tomorrow:dayStart+86400000, dayAfter:dayStart+172800000});
+  const [summary, preferences] = await Promise.all([
+    readBrief("/flux-word/api/learning/summary?" + params, token),
+    readBrief("/flux-word/api/account/preferences", token)
+  ]);
+  if (!summary.total) return {title:"选择词书", detail:"加入词书或导入个人单词"};
+  return {
+    title:`今日 ${summary.today} / ${preferences.dailyGoal} 词`,
+    detail:`待练（含新词）\n释义 ${summary.meaning_due} · 拼写 ${summary.spelling_due}`,
+    value:summary.today, max:preferences.dailyGoal, label:"今日学习目标"
+  };
+}
+
+async function examBrief(token) {
+  const exam = await readBrief("/flux-word/api/exam/overview", token);
+  if (!exam.total) return {title:"暂无行测题", detail:"进入知岸查看申论与答题记录"};
+  return {
+    title:`今日行测 ${exam.today} 题`,
+    detail:`全国已练 ${exam.done} / ${exam.total} 题\n待纠错 ${exam.wrong} 题`,
+    value:exam.done, max:exam.total, label:"行测练习进度"
+  };
+}
+
+function clearPrivateBrief() {
+  for (const [el, text] of signedOut) el.textContent = text;
+}
+
+async function loadBrief() {
+  const version = ++briefVersion;
+  const token = learningToken();
+  const day = beijingDay.format(new Date());
+  briefDay = day;
+  document.getElementById("brief-date").textContent = day + " · 北京时间";
+  refreshBrief.hidden = false;
+  refreshBrief.disabled = true;
+  refreshBrief.textContent = "更新中…";
+  clearPrivateBrief();
+  async function fill(name, load, auth) {
+    const el = document.getElementById(name + "-brief");
+    el.textContent = "读取中…";
+    try {
+      const data = await load(auth, day);
+      if (version !== briefVersion || (auth && auth !== learningToken())) return;
+      const title = document.createElement("strong");
+      title.textContent = data.title;
+      el.replaceChildren(title, data.detail);
+      if (data.max) {
+        const progress = document.createElement("progress");
+        progress.max = data.max;
+        progress.value = Math.min(data.max, data.value);
+        progress.setAttribute("aria-label", data.label);
+        el.append(progress);
+      }
+    } catch (error) {
+      if (version !== briefVersion) return;
+      el.textContent = error.status === 401 ? "登录已过期，请重新登录" : "暂时无法读取，可刷新重试";
+    }
+  }
+  const tasks = [fill("draw", drawBrief), fill("gold", goldBrief)];
+  if (token) tasks.push(fill("word", wordBrief, token), fill("exam", examBrief, token));
+  await Promise.all(tasks);
+  if (version !== briefVersion) return;
+  refreshBrief.disabled = false;
+  refreshBrief.textContent = "刷新概览";
+}
+
+refreshBrief.onclick = loadBrief;
+window.addEventListener("storage", event => {
+  if (!event.key || event.key === "fluxword_token") loadBrief();
+});
+window.addEventListener("pagehide", () => {
+  briefVersion++;
+  clearPrivateBrief();
+});
+window.addEventListener("pageshow", loadBrief);
+function checkBriefDay() {
+  if (!document.hidden && briefDay !== beijingDay.format(new Date())) loadBrief();
+}
+document.addEventListener("visibilitychange", checkBriefDay);
+setInterval(checkBriefDay, 30000);
+
 if (typeof dialog.showModal === "function") {
   openNote.hidden = false;
   openNote.addEventListener("click", () => dialog.showModal());

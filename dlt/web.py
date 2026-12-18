@@ -14,6 +14,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 from .ai import AISelectionError
 from .data import load_draws
+from .database import latest_draw_overview
 from .predictor import generate_prediction, prediction_profile
 from .runtime import cached_prediction, read_state
 from .journal import PredictionJournal
@@ -294,6 +295,15 @@ def create_handler(
                     self._send_json(payload, HTTPStatus.SERVICE_UNAVAILABLE, head_only=head_only)
                     return
                 self._send_json(prediction, head_only=head_only)
+                return
+            if parsed.path == "/api/history/overview":
+                try:
+                    draw = latest_draw_overview()
+                except Exception as exc:
+                    self.log_message("draw overview unavailable (%s)", type(exc).__name__)
+                    self._send_json({"error": "开奖摘要暂不可用"}, HTTPStatus.SERVICE_UNAVAILABLE, head_only=head_only)
+                    return
+                self._send_json({"draw": draw}, head_only=head_only)
                 return
             if parsed.path == "/api/history":
                 query = parse_qs(parsed.query)

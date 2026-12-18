@@ -144,6 +144,8 @@ RELEASE_FILES += ('deploy/sql/023_fluxexam_essays.sql','scripts/sync_shenlun.py'
                   'web/flux-exam/training.js','web/flux-exam/training.css','tests/browser_training.cjs',
                   'tests/test_shenlun.py','tests/preview_training.py','tests/preview_fluxexam_private.py')
 FEATURES = [
+    "homepage-daily-learning-draw-and-gold-overview",
+    "fluxexam-adaptive-practice-by-accuracy-and-time",
     "fluxexam-random-up-to-200-questions-with-lazy-content-batches",
     "fluxexam-essay-drafts-references-optional-ai-review",
     "fluxexam-random-multi-region-category-and-timed-answer-history",

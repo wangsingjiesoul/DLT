@@ -13,7 +13,7 @@ from urllib.error import HTTPError
 
 import psycopg
 import main
-from dlt.database import connection, save_draws, load_draws, read_state, save_state, claim_attempt, finish_attempt
+from dlt.database import connection, save_draws, load_draws, read_state, save_state, claim_attempt, finish_attempt, latest_draw_overview
 from dlt.runtime import GenerationBlocked, OperationBusy, PredictionStore, operation_lock
 from dlt.data import draws_fingerprint
 from dlt.journal import PredictionJournal
@@ -103,7 +103,12 @@ class CutoverTests(PostgresTestCase):
         identity=j.record(p,known_draws=ROWS)
         self.assertEqual(j.record(p,known_draws=ROWS),identity)
         actual={**ROWS[0],'issue':'26122','date':'2026-10-26'}
-        save_draws([actual]);self.assertEqual(j.reconcile([actual])['new_evaluations'],1)
+        save_draws([actual])
+        self.assertEqual(latest_draw_overview(), {
+            "issue":"26122", "date":"2026-10-26", "archived":True, "status":None
+        })
+        self.assertEqual(j.reconcile([actual])['new_evaluations'],1)
+        self.assertEqual(latest_draw_overview()["status"], "matched")
         self.assertEqual(j.reconcile([actual])['new_evaluations'],0)
         j.reconcile([{**actual,'back':['01','12']}]);j.reconcile([actual])
         item=j.snapshot()['items'][0]
@@ -168,6 +173,9 @@ class CutoverTests(PostgresTestCase):
             base=f'http://127.0.0.1:{server.server_port}'
             try:
                 self.assertEqual(json.load(urlopen(base+'/api/health'))['draw_count'],1)
+                self.assertEqual(json.load(urlopen(base+'/api/history/overview')), {
+                    "draw":{"issue":"26121", "date":"2026-10-24", "archived":False, "status":None}
+                })
                 self.assertEqual(json.load(urlopen(base+'/api/journal'))['total'],0)
                 with self.assertRaises(HTTPError) as err:urlopen(base+'/api/prediction')
                 self.assertEqual(err.exception.code,503)
