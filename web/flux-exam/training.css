@@ -1,0 +1,111 @@
+.course-bar,.course-actions,.sheet-title,.draw-options,.writing-bar,.history-filters,.watch,#conflict{
+  display:flex;align-items:center;gap:12px
+}
+.course-bar,.sheet-title,.draw-options{justify-content:space-between}
+.course-bar{border-bottom:1px solid var(--line);padding-top:12px}
+.course-bar nav button{height:60px;font-size:16px}
+.course-actions{gap:6px}
+#draw{min-height:40px}
+.course-bar+.paper-head{margin-top:25px}
+.watch{margin-left:auto;color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums;gap:5px}
+.watch svg{width:16px}
+#star{margin-left:0}
+.empty-note{padding:16px 0;font-size:14px;color:var(--muted)}
+.reroll{margin:14px auto;color:var(--ink)}
+#drawDialog,#reviewDialog{border:0;border-radius:8px;color:inherit;width:min(740px,94%);max-width:94%;max-height:92dvh;padding:0}
+#drawDialog{display:flex;flex-direction:column}
+#drawDialog:not([open]){display:none}
+#drawDialog::backdrop,#reviewDialog::backdrop{background:#10282294}
+.sheet-title{padding:13px 24px;border-bottom:1px solid var(--line);background:white}
+.sheet-title h2{font:600 18px/1.4 "Microsoft YaHei UI",sans-serif;margin:0}
+.sheet-title:last-child{border-top:1px solid var(--line);border-bottom:none}
+#reviewDialog .sheet-title{position:sticky;top:0;z-index:1}
+.draw-body{padding:20px 24px;overflow:auto;overscroll-behavior:contain}
+.draw-body fieldset{border:0;margin:0 0 20px;padding:0;min-width:0}
+.draw-body legend{font-weight:600;padding:0 0 10px}
+.picks{display:flex;flex-wrap:wrap;gap:6px}
+.picks button{border:1px solid var(--line);font-size:14px;min-height:35px;border-radius:5px;padding:5px 11px;overflow-wrap:anywhere}
+.picks [aria-pressed=true]{color:#0b5749;background:var(--mint);border-color:#428270;font-weight:600}
+.draw-options{flex-wrap:wrap;border-top:1px solid var(--line);padding-top:16px}
+.draw-options label{display:flex;align-items:center;gap:8px}
+.draw-amount{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.draw-amount select{min-width:88px;height:38px}
+.draw-options input{width:80px;margin:0;height:38px}
+.draw-options input[type=checkbox]{width:17px;height:17px;accent-color:var(--ink)}
+#poolCount,#saveState{color:var(--ink);font-size:14px}
+#startDraw{flex:none}
+#historyPage,#writing{margin:20px 0 48px}
+#historyBack,#essayBack{color:var(--ink);padding:0}
+.history-filters{flex-wrap:wrap;gap:6px}
+.history-filters input{width:auto;margin:0;height:40px}
+#historyStats{padding:12px 0;color:var(--muted);border-bottom:2px solid #aac5bd;line-height:1.7}
+.record{display:grid;grid-template-columns:minmax(0,1fr) auto 80px 20px;width:100%;text-align:left;gap:16px;border-bottom:1px solid var(--line);padding:16px 6px;border-radius:0}
+.record span:first-child{display:grid;gap:6px;overflow-wrap:anywhere}
+.record small{color:var(--muted);font-size:13px}
+.record time{font-variant-numeric:tabular-nums;text-align:right}
+.record span:nth-child(2),.success{color:var(--ink)}
+.incorrect,.record .incorrect:nth-child(2){color:var(--red)}
+#moreHistory{margin:14px auto}
+#reviewContent{padding:18px 24px 30px}
+.review-body,#passage,#prompt{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.95}
+.review-body{margin:12px 0}
+#comparison h3,#reviewContent h3{font-size:16px;color:var(--ink);margin:18px 0 8px}
+.writing-bar{justify-content:space-between;flex-wrap:wrap;gap:8px}
+#essayJump{max-width:260px}
+#essayOrigin{margin:18px 0 6px}
+.writing-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:30px;margin:20px 0}
+#reading{align-self:start;position:sticky;top:14px}
+#reading .section-title{justify-content:flex-start}
+#materialNo{margin-right:auto}
+#passage{max-height:calc(100dvh - 125px);overflow:auto;padding:16px 14px 28px 0;font:17px/2 "Songti SC",SimSun,serif}
+#passage mark{background:#ffe399;color:#27332a;border-bottom:1px solid #c28815}
+#response{min-width:0}
+#prompt{padding:12px 0 16px;font-weight:500}
+#answerText{display:block;width:100%;min-height:330px;resize:vertical;padding:16px;border:1px solid #b8cbc4;border-radius:6px;background:white;color:inherit;font:16px/2 "PingFang SC","Microsoft YaHei UI",sans-serif}
+#answerText:focus{outline:2px solid #247265;outline-offset:1px}
+#answerText:read-only{background:#edf2ef}
+#editArea .writing-bar{margin-top:10px;color:var(--muted);font-size:14px}
+#response .actions{margin-top:12px}
+#saveWriting,#essayNext,#rewrite,#conflict button{color:var(--ink)}
+#essayNext{margin-left:auto}
+#mobilePane{display:none}
+.points .essay-link{display:block}
+.points .essay-link strong{font-size:14px}
+#draftList{max-height:220px;overflow:auto}
+#draftList button{font-size:14px;overflow-wrap:anywhere}
+@media(max-width:800px){
+  .course-bar{padding:8px 0;flex-wrap:wrap;gap:6px}
+  .course-bar nav{width:auto;gap:12px}
+  .course-bar nav button{height:42px;font-size:15px}
+  .course-actions button,#draw{padding:0 8px;font-size:14px;gap:5px}
+  #mobilePane{display:flex;margin-top:18px}
+  #mobilePane button{flex:1}
+  .writing-grid{display:block;margin-top:12px}
+  #reading{position:static}
+  #panes:not(.reading) #reading,#panes.reading #response{display:none}
+  #passage{max-height:none;padding-right:0}
+  #essayJump{max-width:100%;order:3;flex-basis:100%}
+  #answerText{min-height:270px}
+  .record{grid-template-columns:minmax(0,1fr) auto 60px;gap:9px;font-size:14px}
+  .record svg{display:none}
+}
+@media(max-width:510px){
+  .course-bar nav button svg{display:none}
+  .course-actions{gap:0}
+  .course-actions button,#draw{font-size:13px;padding:0 6px}
+  .course-actions svg{width:16px}
+  .draw-body,.sheet-title,#reviewContent{padding:14px}
+  .sheet-title h2{font-size:16px}
+  #poolCount{font-size:13px}
+  .picks button{font-size:13px;min-height:36px;padding:4px 8px}
+  .history-filters{width:100%}
+  .history-filters select,.history-filters input,.history-filters button{padding:5px;font-size:13px}
+  #topic{min-width:0;overflow-wrap:anywhere}
+  .meta{gap:4px}
+  .meta .watch svg{display:none}
+  #position{padding:4px}
+  .actions{flex-wrap:wrap}
+  #next{margin-left:auto}
+  #reading .section-title{gap:3px}
+  #reading button{font-size:14px;padding:0 5px}
+}

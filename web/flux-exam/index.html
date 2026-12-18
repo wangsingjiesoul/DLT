@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#115c51">
+  <title>知岸 · 全国公考题库</title>
+  <link rel="icon" href="/home/favicon.svg">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./training.css">
+  <script src="./app.js" defer></script>
+  <script src="./training.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <a class="brand" href="/" title="返回首页">
+        <svg aria-hidden="true"><use href="icons.svg#book-open-check"/></svg>知岸 <small>FluxExam</small>
+      </a>
+      <div class="account" hidden>
+        <span id="username"></span>
+        <button id="logout" title="退出共享账号" aria-label="退出共享账号"><svg><use href="icons.svg#log-out"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <section id="auth" hidden>
+      <p class="kicker">知岸 / 公务员考试</p>
+      <h1 id="authTitle">登录学习账号</h1>
+      <p class="muted">与流词 FluxWord 共用账号</p>
+      <form id="login">
+        <label>用户名<input name="username" required maxlength="80" autocomplete="username"></label>
+        <label id="mail" hidden>邮箱<input name="email" type="email" maxlength="200" autocomplete="email" disabled></label>
+        <label>密码<input name="password" type="password" required autocomplete="current-password"></label>
+        <button id="submit" class="primary">登录</button>
+      </form>
+      <button id="switchAuth">注册新账号</button>
+    </section>
+    <p id="notice" role="status" hidden></p>
+    <button id="reload" hidden>重新加载</button>
+    <section id="catalog" hidden>
+      <div class="course-bar">
+        <nav aria-label="考试科目">
+          <button data-course="choice" aria-pressed="true"><svg><use href="icons.svg#list-checks"/></svg>行测</button>
+          <button data-course="essay" aria-pressed="false"><svg><use href="icons.svg#pencil"/></svg>申论</button>
+        </nav>
+        <div class="course-actions">
+          <button id="records"><svg><use href="icons.svg#history"/></svg>答题记录</button>
+          <button class="primary" id="draw"><svg><use href="icons.svg#shuffle"/></svg>随机刷题</button>
+        </div>
+      </div>
+      <div class="paper-head">
+        <div>
+          <p class="kicker" id="scope"></p>
+          <h1 id="catalogTitle">行测题库</h1>
+        </div>
+        <div id="regions">
+          <div class="region-tabs" role="group" aria-label="练习范围">
+            <button data-region="河南">河南</button>
+            <button data-region="国考">国考</button>
+            <button data-region="">全国专项</button>
+          </div>
+          <select id="province" aria-label="试卷地区"></select>
+        </div>
+      </div>
+      <div class="library">
+        <section>
+          <div class="section-title">
+            <h2>专项练习</h2>
+            <span class="muted" id="summary"></span>
+          </div>
+          <div id="subjects"></div>
+        </section>
+        <div class="side">
+          <section id="choiceReview">
+            <div class="section-title"><h2>我的复习</h2></div>
+            <button id="reviewWrong" class="entry">
+              <svg><use href="icons.svg#book-x"/></svg>错题本<span id="wrongCount"></span>
+              <svg><use href="icons.svg#chevron-right"/></svg>
+            </button>
+            <button id="reviewSaved" class="entry">
+              <svg><use href="icons.svg#bookmark"/></svg>我的收藏<span id="savedCount"></span>
+              <svg><use href="icons.svg#chevron-right"/></svg>
+            </button>
+          </section>
+          <section id="essayReview" hidden>
+            <div class="section-title"><h2>我的草稿</h2></div>
+            <div id="draftList"></div>
+          </section>
+          <section>
+            <div class="section-title">
+              <h2>历年试卷 <small id="paperCount"></small></h2>
+              <select id="year" aria-label="试卷年份"></select>
+            </div>
+            <input id="paperSearch" type="search" placeholder="搜索地区、卷别或年份" aria-label="搜索试卷">
+            <div id="paperList"></div>
+            <button id="morePapers">更多试卷<svg><use href="icons.svg#chevron-right"/></svg></button>
+          </section>
+        </div>
+      </div>
+    </section>
+    <section id="workspace" hidden>
+      <button id="back"><svg><use href="icons.svg#arrow-left"/></svg>返回题库</button>
+      <div class="paper-head">
+        <div>
+          <p class="kicker" id="origin"></p>
+          <h1 id="title"></h1>
+        </div>
+      </div>
+      <div class="toolbar">
+        <nav aria-label="当前练习范围">
+          <button data-mode="all"><svg><use href="icons.svg#list-checks"/></svg>练习</button>
+          <button data-mode="wrong"><svg><use href="icons.svg#book-x"/></svg>错题<span id="wrong"></span></button>
+          <button data-mode="saved"><svg><use href="icons.svg#bookmark"/></svg>收藏<span id="saved"></span></button>
+        </nav>
+        <select id="category" aria-label="选择题型"></select>
+      </div>
+      <div class="desk">
+        <article>
+          <p id="empty" hidden></p>
+          <div id="question">
+            <div class="meta">
+              <span id="position"></span><strong id="topic"></strong>
+              <span class="watch"><svg><use href="icons.svg#clock"/></svg><time id="liveTimer">00:00</time></span>
+              <button id="star" aria-pressed="false"><svg><use href="icons.svg#bookmark"/></svg></button>
+            </div>
+            <blockquote id="material" hidden></blockquote>
+            <h2 id="stem"></h2>
+            <div id="options"></div>
+            <button id="imageRetry" hidden>配图加载失败，重新加载</button>
+            <p class="muted" id="source"></p>
+            <div id="feedback" role="status" hidden>
+              <strong id="verdict"></strong>
+              <p id="explanation"></p>
+            </div>
+            <div class="actions">
+              <button id="prev"><svg><use href="icons.svg#chevron-left"/></svg>上一题</button>
+              <button id="retry" hidden>重新作答</button>
+              <button id="next" class="primary">下一题<svg><use href="icons.svg#chevron-right"/></svg></button>
+            </div>
+            <button class="reroll" id="again" hidden><svg><use href="icons.svg#shuffle"/></svg>再随机一组</button>
+          </div>
+        </article>
+        <aside>
+          <div class="total"><strong>答题卡</strong><span id="count"></span></div>
+          <progress id="progress" aria-label="答题进度"></progress>
+          <div id="grid"></div>
+          <div id="batches" hidden>
+            <button id="earlier" title="上一组" aria-label="上一组"><svg><use href="icons.svg#chevron-left"/></svg></button>
+            <span id="batchNo"></span>
+            <button id="later" title="下一组" aria-label="下一组"><svg><use href="icons.svg#chevron-right"/></svg></button>
+          </div>
+          <div class="legend"><span class="right">正确</span><span class="miss">错误</span><span>未答</span></div>
+          <dl>
+            <div><dt>最近作答正确率</dt><dd id="rate"></dd></div>
+            <div><dt>本题用时</dt><dd id="timer"></dd></div>
+          </dl>
+        </aside>
+      </div>
+    </section>
+    <section id="writing" hidden>
+      <div class="writing-bar">
+        <button id="essayBack"><svg><use href="icons.svg#arrow-left"/></svg>返回题库</button>
+        <select id="essayJump" aria-label="选择申论题目"></select>
+        <span class="watch"><svg><use href="icons.svg#clock"/></svg><time id="essayClock">00:00</time></span>
+        <button id="pauseWriting" title="暂停计时" aria-label="暂停计时"><svg><use href="icons.svg#pause"/></svg></button>
+      </div>
+      <p class="kicker" id="essayOrigin"></p>
+      <h1 id="essayTitle"></h1>
+      <div class="region-tabs" id="mobilePane">
+        <button id="readPane" aria-pressed="false">材料</button>
+        <button id="writePane" aria-pressed="true">作答</button>
+      </div>
+      <div class="writing-grid" id="panes">
+        <section id="reading">
+          <div class="section-title">
+            <select id="materialNo" aria-label="给定材料"></select>
+            <button id="mark" title="高亮选中文字" aria-label="高亮选中文字"><svg><use href="icons.svg#highlighter"/></svg>高亮</button>
+            <button id="unmark">撤销标注</button>
+          </div>
+          <div id="passage" tabindex="0"></div>
+        </section>
+        <section id="response">
+          <div id="prompt"></div>
+          <div id="editArea">
+            <textarea id="answerText" aria-label="申论作答" maxlength="12000" placeholder="在此作答"></textarea>
+            <div class="writing-bar"><span id="saveState" role="status"></span><span id="words"></span></div>
+            <div id="conflict" hidden><button id="restore">保留本机稿</button><button id="discard">使用云端稿</button></div>
+            <div class="actions">
+              <button id="saveWriting">保存草稿</button>
+              <button class="primary" id="submitWriting">提交并对照</button>
+            </div>
+          </div>
+          <div id="comparison" hidden></div>
+          <div class="actions">
+            <button id="rewrite" hidden>重新作答</button>
+            <button id="essayNext">下一题</button>
+          </div>
+        </section>
+      </div>
+    </section>
+    <section id="historyPage" hidden>
+      <button id="historyBack"><svg><use href="icons.svg#arrow-left"/></svg>返回题库</button>
+      <div class="paper-head">
+        <h1>答题记录</h1>
+        <div class="history-filters">
+          <select id="historySubject" aria-label="记录科目"><option value="choice">行测</option><option value="essay">申论</option></select>
+          <input type="date" id="historyDay" aria-label="作答日期（北京时间）">
+          <button id="allDays">全部日期</button>
+        </div>
+      </div>
+      <div id="historyStats"></div>
+      <div id="historyList"></div>
+      <button id="moreHistory">更多记录</button>
+    </section>
+  </main>
+  <dialog id="drawDialog" aria-labelledby="drawTitle">
+    <div class="sheet-title">
+      <h2 id="drawTitle">随机刷题</h2>
+      <button id="closeDraw" title="关闭" aria-label="关闭"><svg><use href="icons.svg#x"/></svg></button>
+    </div>
+    <div class="draw-body">
+      <fieldset><legend>地区</legend><div class="picks" id="pickRegions"></div></fieldset>
+      <fieldset><legend>题型</legend><div class="picks" id="pickTypes"></div></fieldset>
+      <div class="draw-options">
+        <div class="draw-amount">
+          <label for="amountPreset">抽题数量</label>
+          <select id="amountPreset" aria-label="抽题数量预设">
+            <option value="1">1 题</option>
+            <option value="5">5 题</option>
+            <option value="10" selected>10 题</option>
+            <option value="20">20 题</option>
+            <option value="30">30 题</option>
+            <option value="50">50 题</option>
+            <option value="100">100 题</option>
+            <option value="150">150 题</option>
+            <option value="200">200 题</option>
+            <option value="custom">自定义</option>
+          </select>
+          <input type="number" id="amount" aria-label="自定义抽题数量" min="1" max="200" step="1" value="10">
+          <span class="muted">题</span>
+        </div>
+        <label><input type="checkbox" id="onlyNew"> 只练未做题</label>
+      </div>
+    </div>
+    <div class="sheet-title">
+      <span id="poolCount" role="status"></span><button id="startDraw" class="primary">开始练习</button>
+    </div>
+  </dialog>
+  <dialog id="reviewDialog" aria-labelledby="reviewTitle">
+    <div class="sheet-title"><h2 id="reviewTitle">作答详情</h2>
+      <button id="closeReview" title="关闭" aria-label="关闭"><svg><use href="icons.svg#x"/></svg></button>
+    </div>
+    <div id="reviewContent"></div>
+  </dialog>
+  <dialog id="zoom" aria-label="题图大图">
+    <button id="closeZoom" title="关闭大图" aria-label="关闭大图"><svg><use href="icons.svg#x"/></svg></button>
+    <img alt="放大后的题图" id="large">
+  </dialog>
+</body>
+</html>
