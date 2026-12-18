@@ -1,5 +1,10 @@
 # DLT 项目约定
 
+## 目录结构与 README 同步
+
+- 新增、删除、移动或重命名主要目录、业务模块、公共服务或启动入口时，在同一次提交中更新根目录 `README.md` 的「项目目录结构」。职责变化时同步修改对应的中文说明。
+- 模块目录或网页路由变化时，同步更新「按功能找代码」表格及相关链接。提交前运行 `python -m unittest tests.test_release_package.ReleasePackageTests.test_readme_structure` 核对。
+
 ## FluxWord 数据库命名
 
 - FluxWord 模块的数据库表统一使用小写 `fluxword_` 前缀，便于在共用数据库中识别所属模块。

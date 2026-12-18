@@ -10,9 +10,39 @@ from unittest.mock import patch
 
 from scripts.build_server_release import build_release
 from scripts.release_manifest import INCREMENTAL_SQL, RELEASE_FILES, SQL_FILES
+from server.site import ROUTES
 
 
 class ReleasePackageTests(unittest.TestCase):
+    def test_readme_structure(self):
+        readme = Path('README.md').read_text(encoding='utf-8')
+        section = readme.split('## 项目目录结构', 1)[1].split('## 按功能找代码', 1)
+        tree = section[0].split('```text', 1)[1].split('```', 1)[0]
+        documented = set()
+        for line in tree.splitlines():
+            prefix, branch, item = line.partition('── ')
+            if not branch:
+                continue
+            name = item.split('#', 1)[0].strip()
+            if len(prefix) == 1:
+                parent = name
+                documented.add(name)
+            else:
+                documented.add(parent + name)
+
+        expected = {name.split('/')[0] + '/' for name in RELEASE_FILES if '/' in name}
+        expected.update({'runtime/', 'outputs/', 'dist/', 'main.py'})
+        for directory in ('modules', 'server'):
+            for path in Path(directory).iterdir():
+                if path.name.startswith(('.', '__')):
+                    continue
+                if path.is_dir() or path.suffix == '.py':
+                    expected.add(path.as_posix() + ('/' if path.is_dir() else ''))
+        self.assertEqual(documented, expected, '请同步更新 README.md 的项目目录结构')
+        table = section[1].split('\n## ', 1)[0]
+        for module, route in ROUTES.items():
+            self.assertIn(f'(modules/{module}/) | `{route}`', table)
+
     def test_release_covers_routes_migrations_and_service_sources(self):
         self.assertEqual(len(RELEASE_FILES), len(set(RELEASE_FILES)))
         self.assertEqual(set(SQL_FILES), {p.name for p in Path('deploy/sql').glob('*.sql')})

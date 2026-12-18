@@ -1,5 +1,36 @@
 # DLT · FluxWord · 黄金 · 知岸
 
+## 项目目录结构
+
+```text
+DLT/
+├── modules/                 # 业务模块
+│   ├── home/                # 首页与个人仪表盘
+│   ├── dlt/                 # 大乐透
+│   ├── gold/                # 黄金行情
+│   ├── fluxword/            # 流词
+│   └── fluxexam/            # 知岸
+│
+├── server/                  # 公共服务
+│   ├── learning/            # Java 统一构建
+│   ├── web/                 # 公共网页资源
+│   ├── config.py            # 配置管理
+│   ├── database.py          # 数据库连接池
+│   ├── notifications.py     # 公共通知
+│   ├── doctor.py            # 系统体检
+│   ├── site.py              # 路由管理
+│   └── web.py               # HTTP 服务
+│
+├── deploy/                  # 部署与数据库迁移
+├── scripts/                 # 全站维护工具
+├── tests/                   # 跨模块测试
+├── docs/                    # 系统级文档
+├── runtime/                 # 运行数据
+├── outputs/                 # 研究结果
+├── dist/                    # 发布包
+└── main.py                  # 统一启动入口
+```
+
 ## 按功能找代码
 
 | 功能 | 开发目录 | 网页入口 |
