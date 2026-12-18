@@ -11,6 +11,8 @@ venv/
 # Logs and local output
 *.log
 runtime/
+dist/
+outputs/
 *.tmp
 
 # Secrets
@@ -21,3 +23,11 @@ runtime/
 # OS
 .DS_Store
 Thumbs.db
+
+# Generated Java build output and local data-import workspace
+/integrations/fluxword/backend/target/
+/data/imports/
+
+# Generated article distribution copies
+/docs/csdn-postgresql-ssh-jump-host.zip
+/docs/csdn-postgresql-ssh-jump-host/
