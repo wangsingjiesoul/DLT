@@ -4,7 +4,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import shutil
 from pathlib import Path
 
 
@@ -49,7 +48,8 @@ def sync(source: Path, destination: Path, *, frontend_only: bool = False) -> Non
             raise ValueError('上游源码与统一站点的公考模块冲突')
         preserved = {name: digest for name, digest in json.loads(manifest_path.read_text('utf-8')).items()
                      if name.startswith(exam)}
-    for name, path in files.items():
+    manifest = dict(preserved)
+    for name, path in sorted(files.items()):
         if path.is_symlink() or not path.resolve().is_relative_to(source):
             raise ValueError('拒绝链接到项目外的文件')
         if name.startswith('web/'):
@@ -58,14 +58,17 @@ def sync(source: Path, destination: Path, *, frontend_only: bool = False) -> Non
         else:
             target = target_backend / name
         target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(path, target)
+        content = path.read_bytes()
+        if name.startswith('backend/') and path.suffix in {'.java', '.properties', '.xml'}:
+            content = content.replace(b'\r\n', b'\n')
+        target.write_bytes(content)
+        manifest[name] = hashlib.sha256(content).hexdigest()
     # 只清理当前生成目录内的旧哈希资源，不涉及源码和运行数据。
     web_target = (destination / 'web/flux-word').resolve()
     for path in web_target.rglob('*'):
         if path.is_file() and path not in expected_web:
             path.unlink()
-    manifest = {**preserved, **{name: hashlib.sha256(path.read_bytes()).hexdigest() for name, path in sorted(files.items())}}
-    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2)+'\n', encoding='utf-8', newline='\n')
     print(f'FluxWord 同步完成：{len(files)} 个文件')
 
 

@@ -9,6 +9,8 @@
 runtime/
 dist/
 outputs/
+data/imports/
+integrations/fluxword/backend/target/
 __pycache__/
 *.py[cod]
 .venv/

@@ -25,10 +25,14 @@ class FluxwordSyncTests(unittest.TestCase):
             (source/'dist').mkdir(parents=True); (source/'dist/index.html').write_text('new')
             config=source/'backend/src/main/resources/application.properties';config.parent.mkdir(parents=True)
             (source/'backend/pom.xml').write_text('<project/>')
-            config.write_text('spring.datasource.password=${SPRING_DATASOURCE_PASSWORD}\nspring.datasource.driver-class-name=org.postgresql.Driver\n')
+            config.write_bytes(b'spring.datasource.password=${SPRING_DATASOURCE_PASSWORD}\r\nspring.datasource.driver-class-name=org.postgresql.Driver\r\n')
             sync(source,target)
             self.assertEqual((target/'integrations/fluxword/backend/src/main/resources/application.properties').read_text(),config.read_text())
             manifest = target/'integrations/fluxword/source-manifest.json'
+            normalized = config.read_bytes().replace(b'\r\n', b'\n')
+            relative = 'backend/src/main/resources/application.properties'
+            self.assertEqual((manifest.parent / relative).read_bytes(), normalized)
+            self.assertEqual(json.loads(manifest.read_text())[relative], hashlib.sha256(normalized).hexdigest())
             exam = 'backend/src/main/java/com/fluxword/exam/FluxExamController.java'
             manifest.write_text(json.dumps({exam:'local'}))
             sync(source,target)

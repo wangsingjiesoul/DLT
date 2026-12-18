@@ -1,0 +1,8 @@
+# Keep server-side source digests identical across checkouts.
+integrations/fluxword/backend/pom.xml text eol=lf
+integrations/fluxword/backend/src/**/*.java text eol=lf
+integrations/fluxword/backend/src/**/*.properties text eol=lf
+integrations/fluxword/backend/src/**/*.csv -text
+integrations/fluxword/source-manifest.json text eol=lf
+# The bundled client is hashed byte for byte, including generated asset names.
+web/flux-word/** -text
