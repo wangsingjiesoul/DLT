@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import html
+import json
 import re
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from .database import read_state, save_draws
 from .data import ISSUE_RE, load_draws, validate_draw, validate_draws, write_json_atomic
 
 
@@ -51,11 +54,11 @@ def parse_history_html(document: str) -> list[dict[str, Any]]:
         ]
         draw_date = next((value for value in reversed(values) if re.fullmatch(r"\d{4}-\d{2}-\d{2}", value)), None)
         if draw_date is None:
-            continue
+            raise UpdateError("开奖行缺少日期，拒绝不完整更新")
         try:
             rows.append(validate_draw({"issue": values[0], "date": draw_date, "front": front, "back": back}))
-        except ValueError:
-            continue
+        except ValueError as exc:
+            raise UpdateError("开奖行号码不合法，拒绝跳过缺期记录") from exc
     return validate_draws(rows) if rows else []
 
 
@@ -109,19 +112,53 @@ def fetch_history(start_issue: str, *, opener: Callable[..., Any] = urlopen, tim
 
 
 def update_data(path: str | Path, *, opener: Callable[..., Any] = urlopen) -> dict[str, Any]:
-    """执行一次增量更新；只有确实新增记录时才改写数据文件。"""
+    """新增和同一期修正都原子落盘；相同内容不触碰文件。"""
     data_path = Path(path)
     existing = load_draws(data_path)
-    incoming = fetch_history(existing[0]["issue"], opener=opener)
+    # 重叠复核最近 20 期，不再只抓最后一期；人工核准记录不能被远程静默覆盖。
+    incoming = fetch_history(existing[min(19, len(existing) - 1)]["issue"], opener=opener)
+    today = datetime.now(timezone(timedelta(hours=8))).date().isoformat()
+    if any(row["date"] > today or row["issue"][:2] != row["date"][2:4] for row in incoming):
+        raise UpdateError("开奖源含未来日期或期号年份不一致，已拒绝更新")
+    manual_path = data_path.with_name("manual_draws.json")
+    manual = read_state(manual_path)
+    for draw in incoming:
+        if draw["issue"] in manual and manual[draw["issue"]] != draw:
+            raise UpdateError("远程开奖与人工核准记录冲突，已保留原数据，请手动核对")
     merged = merge_draws(existing, incoming)
     added = len(merged) - len(existing)
-    if added > 0:
-        write_json_atomic(data_path, merged)
+    existing_by_issue = {draw["issue"]: draw for draw in existing}
+    updated = sum(
+        draw["issue"] in existing_by_issue and draw != existing_by_issue[draw["issue"]]
+        for draw in merged
+    )
+    if added or updated:
+        save_draws(incoming)
     return {
         "added": added,
+        "updated": updated,
         "total": len(merged),
         "latest_issue": merged[0]["issue"],
         "latest_date": merged[0]["date"],
         "draws": merged,
     }
+
+
+def add_manual_draw(path: str | Path, draw: dict[str, Any], *, confirm_replace=False) -> dict[str, Any]:
+    """管理员录入已核实开奖；只保存数据，不生成、不付费、不调用通知接口。"""
+    draw = validate_draw(draw)
+    today = datetime.now(timezone(timedelta(hours=8))).date().isoformat()
+    if draw["date"] > today or draw["issue"][:2] != draw["date"][2:4] or draw["issue"][2:] == "000":
+        raise ValueError("开奖日期不能在未来，期号年份须与日期一致且序号不能为 000")
+    data_path = Path(path)
+    existing = load_draws(data_path)
+    previous = next((row for row in existing if row["issue"] == draw["issue"]), None)
+    if previous is not None and previous != draw and not confirm_replace:
+        raise ValueError("该期记录已存在；修改号码前须勾选确认覆盖")
+    merged = merge_draws(existing, [draw])
+    manual_path = data_path.with_name("manual_draws.json")
+    manual = read_state(manual_path)
+    manual[draw["issue"]] = draw
+    save_draws([draw], manual=True)
+    return draw
 

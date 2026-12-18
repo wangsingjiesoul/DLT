@@ -28,9 +28,13 @@ def _ai_summary(prediction: dict[str, Any]) -> str:
     """生成不会包含 API Key 或接口地址的简短 AI 状态。"""
     ai = prediction.get("ai")
     if not isinstance(ai, dict) or not ai.get("enabled"):
+        if isinstance(ai, dict) and ai.get("message"):
+            return str(ai["message"])
         return "统计模式：未启用外部 AI"
     if ai.get("used"):
         model = re.sub(r"[^\w./:+-]", "", str(ai.get("model") or "已配置模型"))[:200] or "已配置模型"
+        if ai.get("stage") == "seed_prior":
+            return f"AI先验：{model} 提供10组参考；系统按75%统计+25%AI权重重新生成10注"
         return f"AI 重排：已使用 {model}"
     return "AI 重排：调用未完成，本次已回退统计排序"
 
@@ -38,6 +42,74 @@ def _ai_summary(prediction: dict[str, Any]) -> str:
 def _escape_markdown(value: Any) -> str:
     """转义模型文本中的 Markdown 控制符，避免理由改变通知版式。"""
     return re.sub(r"([\\`*_{}\[\]()#+.!|>])", r"\\\1", str(value))
+
+
+def _portfolio_summary(prediction: dict[str, Any]) -> list[str]:
+    """展示精确组合概率，兼容尚未带覆盖字段的旧记录。"""
+    portfolio = prediction.get("portfolio")
+    if not isinstance(portfolio, dict):
+        return []
+    if portfolio.get("additional_enabled"):
+        lines = [
+            f"本期方案：{portfolio['ticket_count']} 注 · 每注追加 · 合计 ¥{portfolio['total_cost_yuan']}",
+            f"成本明细：基本 ¥{portfolio['basic_cost_yuan']} + 追加 ¥{portfolio['additional_cost_yuan']}",
+            "追加不改变中奖概率，奖金按当期开奖规则结算。",
+        ]
+    else:
+        # 旧记录没有追加字段，不应被误标为已追加。
+        lines = [f"本期方案：{portfolio['ticket_count']} 注 · 基本投注 ¥{portfolio['basic_cost_yuan']}（不含追加）"]
+    lines.append(f"不同前区组合：{portfolio['unique_front_combinations']} 组")
+    for label, key in (("一等奖", "first_prize"), ("二等奖", "second_prize"), ("一等奖或二等奖", "first_or_second_prize")):
+        value = portfolio[key]
+        approximate = f"（约 1/{value['one_in']:,.0f}）" if value["one_in"] else ""
+        lines.append(f"至少一注中{label}：{value['fraction']}{approximate}")
+    lines.append("以上为公平独立开奖下的理论覆盖，不是模型预测优势。")
+    return lines
+
+
+def _divination_summary(prediction: dict[str, Any]) -> list[str]:
+    """通知只放紧凑审计摘要，完整排盘保留在网页和预测 JSON。"""
+    divination = prediction.get("divination")
+    if not isinstance(divination, dict):
+        return []
+    acquired_at = divination.get("acquired_at")
+    methods = divination.get("methods")
+    if not isinstance(acquired_at, str) or not isinstance(methods, dict):
+        return []
+    parts: list[str] = []
+    meihua = methods.get("meihua", {})
+    if isinstance(meihua, dict):
+        label = (meihua.get("base") or {}).get("label") if isinstance(meihua.get("base"), dict) else None
+        moving = meihua.get("moving_line")
+        if label:
+            parts.append(f"梅花 {label}" + (f"（动{moving}爻）" if moving else ""))
+    xiaoliuren = methods.get("xiaoliuren", {})
+    if isinstance(xiaoliuren, dict) and xiaoliuren.get("palace"):
+        parts.append(f"小六壬 {xiaoliuren['palace']}")
+    liuyao = methods.get("liuyao", {})
+    if isinstance(liuyao, dict):
+        label = (liuyao.get("base") or {}).get("label") if isinstance(liuyao.get("base"), dict) else None
+        if label:
+            parts.append(f"数字六爻 {label}")
+    bazi = methods.get("bazi_wuxing", {})
+    if isinstance(bazi, dict) and isinstance(bazi.get("pillars"), dict):
+        parts.append("四柱 " + " ".join(str(value) for value in bazi["pillars"].values()))
+    hetu = methods.get("hetu_luoshu", {})
+    if isinstance(hetu, dict) and isinstance(hetu.get("palace_numbers"), list):
+        parts.append("河洛九宫 " + "/".join(str(value) for value in hetu["palace_numbers"]))
+    rows = [f"起卦时刻：{acquired_at}", "混合权重：统计 90% + 术数 10%"]
+    if parts:
+        rows.append("术数摘要：" + " · ".join(parts))
+    return rows
+
+
+def _ticket_score_text(item: dict[str, Any]) -> str:
+    if all(key in item for key in ("statistical_score", "divination_score", "hybrid_score")):
+        return (f"混合 {item['hybrid_score']}"
+                f"（统计 {item['statistical_score']} / 术数 {item['divination_score']}）")
+    label = item.get("score_label", "排序分")
+    detail = f"（{item['score_detail']}）" if item.get("score_detail") else ""
+    return f"{label} {item.get('score', '-')}{detail}"
 
 
 def format_prediction_markdown(prediction: dict[str, Any]) -> str:
@@ -48,6 +120,8 @@ def format_prediction_markdown(prediction: dict[str, Any]) -> str:
         f"预计开奖日期：**{prediction.get('target_date', '待定')}**",
         f"数据截至：{prediction.get('based_on_issue', '-')} 期",
         _ai_summary(prediction),
+        *_divination_summary(prediction),
+        *_portfolio_summary(prediction),
         "",
     ]
     for index, item in enumerate(prediction.get("recommendations", []), start=1):
@@ -55,7 +129,7 @@ def format_prediction_markdown(prediction: dict[str, Any]) -> str:
         back = " ".join(item["back"])
         lines.extend(
             [
-                f"### {index}. {item.get('label', item.get('strategy', '候选'))}策略 · 评分 {item.get('score', '-')}",
+                f"### {index}. {item.get('label', item.get('strategy', '候选'))}策略 · {_ticket_score_text(item)}",
                 f"- 前区：**{front}**",
                 f"- 后区：**{back}**",
                 *([f"- AI 理由：{_escape_markdown(item['selection_reason'])}"] if item.get("selection_reason") else []),
@@ -64,7 +138,7 @@ def format_prediction_markdown(prediction: dict[str, Any]) -> str:
         )
     lines.extend(
         [
-            "> 开奖结果具有独立随机性；模型评分只用于候选排序，不等同于中奖概率。",
+            "> 开奖结果具有独立随机性；统计、术数和 AI 评分只用于候选排序，不等同于中奖概率。",
             "> 请设置预算上限，理性购彩。",
         ]
     )
@@ -84,21 +158,33 @@ def format_prediction_text(prediction: dict[str, Any]) -> str:
         f"预计开奖日期：{prediction.get('target_date', '待定')}",
         f"数据截至：{based_on_issue} 期",
         _ai_summary(prediction),
+        *_divination_summary(prediction),
+        *_portfolio_summary(prediction),
         "",
     ]
+    compact = len(prediction.get("recommendations", [])) > 3
     for index, item in enumerate(prediction.get("recommendations", []), start=1):
+        if compact:
+            label = item.get('label', item.get('strategy', '候选'))
+            score_label = '混合分' if 'hybrid_score' in item else item.get('score_label', '排序分')
+            score = item.get('hybrid_score', item.get('score', '-'))
+            lines.extend([f"{index:02d}. {label} · {score_label} {score}",
+                          f"前区 {' '.join(item['front'])}  +  后区 {' '.join(item['back'])}"])
+            continue
         lines.extend(
             [
-                f"{index}. {item.get('label', item.get('strategy', '候选'))}策略（评分 {item.get('score', '-')}）",
+                f"{index}. {item.get('label', item.get('strategy', '候选'))}策略（{_ticket_score_text(item)}）",
                 f"前区：{' '.join(item['front'])}",
                 f"后区：{' '.join(item['back'])}",
                 *([f"AI 理由：{item['selection_reason']}"] if item.get("selection_reason") else []),
                 "",
             ]
         )
+    if compact:
+        lines.extend(["", "完整评分、模型说明及 AI 理由见网页。"])
     lines.extend(
         [
-            "开奖结果具有独立随机性；模型评分只用于候选排序，不等同于中奖概率。",
+            "开奖结果具有独立随机性；统计、术数和 AI 评分只用于候选排序，不等同于中奖概率。",
             "请设置预算上限，理性购彩。",
         ]
     )
@@ -131,7 +217,10 @@ class QmsgNotifier:
 
     def send(self, prediction: dict[str, Any]) -> dict[str, Any]:
         """发送 QQ 纯文本；success=true 才视为本渠道成功。"""
-        message = format_prediction_text(prediction)
+        return self.send_event("大乐透候选", format_prediction_text(prediction))
+
+    def send_event(self, title: str, message: str) -> dict[str, Any]:
+        """开奖和失败提醒独立发送，不需要构造预测、更不会调用 AI。"""
         if len(message) > 1800:
             raise NotificationError("Qmsg 消息超过 1800 字符限制")
         payload: dict[str, Any] = {"msg": message}
@@ -202,10 +291,14 @@ class PushPlusNotifier:
 
     def send(self, prediction: dict[str, Any]) -> dict[str, Any]:
         """调用 PushPlus 接口；只有 code=200 才视为渠道成功。"""
+        return self.send_event(f"大乐透 {prediction['target_issue']} 期候选号码", format_prediction_markdown(prediction))
+
+    def send_event(self, title: str, message: str) -> dict[str, Any]:
+        """复用现有渠道发送独立状态/开奖消息。"""
         payload: dict[str, Any] = {
             "token": self._token,
-            "title": f"大乐透 {prediction['target_issue']} 期候选号码",
-            "content": format_prediction_markdown(prediction),
+            "title": title,
+            "content": message,
             "template": "markdown",
             "channel": self.channel,
         }

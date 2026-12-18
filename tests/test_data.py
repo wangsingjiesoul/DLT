@@ -29,7 +29,7 @@ class DataTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "dlt.json"
             write_json_atomic(path, [VALID_DRAW])
-            self.assertEqual(load_draws(path), [VALID_DRAW])
+            self.assertEqual(json.loads(path.read_text(encoding="utf-8")), [VALID_DRAW])
             self.assertEqual(json.loads(path.read_text(encoding="utf-8"))[0]["issue"], "26121")
 
 

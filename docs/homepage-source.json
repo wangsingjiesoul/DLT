@@ -1,0 +1,17 @@
+{
+  "archive_name": "xiaosu-homepage-20261201.zip",
+  "archive_sha256": "7c75a03b0569765085a4d9270cb5f6d89d5401f22f077ca4531575c2f9d82511",
+  "verified_source_manifest": true,
+  "original_site_file_hashes": {
+    "index.html": "d934cbb546409b8effa7d0cd80b73f41b6b9e7111e9c4d0a7bcf74bc4048cfae",
+    "style.css": "deb31b4c06b14fe211094881366172e4da2bc54734a42371d4107d095b19b40f",
+    "app.js": "35156e5c35062f75da98e518a28ee33e5d32487d1cee2f6690a1c8395b2726d0",
+    "favicon.svg": "9d9f2fb41ee80fc05a2c9f684eb5ce581eb45e7097d480987ec9294d12d20c26"
+  },
+  "imported_files": "site/ -> web/home/",
+  "changes": [
+    "首页资源使用 /home/ 前缀",
+    "新增 /gold/ 金价卡片"
+  ],
+  "deployment_scripts_executed": false
+}

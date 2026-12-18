@@ -4,6 +4,7 @@ import json
 import unittest
 from io import BytesIO
 from urllib.error import HTTPError
+from dlt.coverage import portfolio_coverage, validate_three_ticket_portfolio
 
 from dlt.notifier import (
     NotificationConfigError,
@@ -42,6 +43,66 @@ class FakeQmsgResponse(FakeResponse):
 
 
 class NotifierTests(unittest.TestCase):
+    def test_divination_time_methods_weights_and_split_scores_are_included(self):
+        prediction = {
+            **PREDICTION,
+            "recommendations": [{
+                **PREDICTION["recommendations"][0],
+                "statistical_score": 81.25,
+                "divination_score": 66.5,
+                "hybrid_score": 79.78,
+                "score": 80,
+            }],
+            "divination": {
+                "acquired_at": "2026-10-24T22:41:00+08:00",
+                "methods": {
+                    "meihua": {"base": {"label": "上乾下坎"}, "moving_line": 3},
+                    "xiaoliuren": {"palace": "速喜"},
+                    "liuyao": {"base": {"label": "上离下震"}},
+                    "bazi_wuxing": {"pillars": {"year": "丙午", "month": "戊戌", "day": "甲子", "time": "乙亥"}},
+                    "hetu_luoshu": {"palace_numbers": [1, 3, 5, 8]},
+                },
+            },
+        }
+        for formatter in (format_prediction_text, format_prediction_markdown):
+            message = formatter(prediction)
+            self.assertIn("起卦时刻：2026-10-24T22:41:00+08:00", message)
+            self.assertIn("统计 90% + 术数 10%", message)
+            self.assertIn("梅花 上乾下坎（动3爻）", message)
+            self.assertIn("小六壬 速喜", message)
+            self.assertIn("混合 79.78", message)
+            self.assertIn("统计 81.25 / 术数 66.5", message)
+
+    def test_three_ticket_notice_has_exact_probability_and_fits_qmsg_limit(self):
+        prediction = dict(PREDICTION)
+        prediction["ai"] = {"enabled": True, "used": True, "model": "x" * 200}
+        prediction["recommendations"] = [
+            {**PREDICTION["recommendations"][0], "front": ["03", "10", "21", "26", f"{number:02d}"], "selection_reason": "长" * 160}
+            for number in (33, 34, 35)
+        ]
+        prediction["portfolio"] = validate_three_ticket_portfolio(prediction["recommendations"])
+        for formatter in (format_prediction_text, format_prediction_markdown):
+            message = formatter(prediction)
+            self.assertIn("3 注", message)
+            self.assertIn("每注追加 · 合计 ¥9", message)
+            self.assertIn("基本 ¥6 + 追加 ¥3", message)
+            self.assertIn("追加不改变中奖概率", message)
+            self.assertNotIn("不含追加", message)
+            self.assertIn("3/1020272", message)
+            self.assertIn("约 1/340,091", message)
+            self.assertIn("不是模型预测优势", message)
+        self.assertLessEqual(len(format_prediction_text(prediction)), 1800)
+
+    def test_old_portfolio_is_not_mislabeled_as_additional(self):
+        portfolio = portfolio_coverage(PREDICTION["recommendations"])
+        for key in ("additional_enabled", "additional_cost_yuan", "cost_per_ticket_yuan", "total_cost_yuan"):
+            portfolio.pop(key)
+        prediction = {**PREDICTION, "portfolio": portfolio}
+        for formatter in (format_prediction_text, format_prediction_markdown):
+            message = formatter(prediction)
+            self.assertIn("基本投注 ¥2（不含追加）", message)
+            self.assertNotIn("每注追加", message)
+
     def test_markdown_contains_numbers_and_risk_notice(self):
         text = format_prediction_markdown(PREDICTION)
         self.assertIn("03 10 21 26 33", text)

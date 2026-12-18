@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -35,6 +36,16 @@ def _validate_numbers(values: Any, *, count: int, minimum: int, maximum: int, fi
     return list(values)
 
 
+def validate_combination(value: Any) -> dict[str, list[str]]:
+    """开奖与候选共用同一号码边界，校验数量、排序、重复和范围。"""
+    if not isinstance(value, dict):
+        raise DataValidationError("号码组合必须是对象")
+    return {
+        "front": _validate_numbers(value.get("front"), count=5, minimum=1, maximum=35, field="front"),
+        "back": _validate_numbers(value.get("back"), count=2, minimum=1, maximum=12, field="back"),
+    }
+
+
 def validate_draw(draw: Any) -> dict[str, Any]:
     """校验并返回只包含规范字段的开奖记录。"""
     if not isinstance(draw, dict):
@@ -54,8 +65,7 @@ def validate_draw(draw: Any) -> dict[str, Any]:
     return {
         "issue": issue,
         "date": draw_date,
-        "front": _validate_numbers(draw.get("front"), count=5, minimum=1, maximum=35, field="front"),
-        "back": _validate_numbers(draw.get("back"), count=2, minimum=1, maximum=12, field="back"),
+        **validate_combination(draw),
     }
 
 
@@ -75,9 +85,15 @@ def validate_draws(draws: Any) -> list[dict[str, Any]]:
 
 
 def load_draws(path: str | Path) -> list[dict[str, Any]]:
-    """从 UTF-8 JSON 文件读取数据；读取后仍要校验，不能盲目信任磁盘内容。"""
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
-    return validate_draws(data)
+    """Read validated business history from PostgreSQL; path retained for API compatibility."""
+    from .database import load_draws as fetch_draws
+    return validate_draws(fetch_draws())
+
+
+def draws_fingerprint(draws: list[dict[str, Any]]) -> str:
+    """数据内容变化即失效缓存；同一期修正也必须重新生成候选。"""
+    payload = json.dumps(draws, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
 def write_json_atomic(path: str | Path, value: Any) -> None:

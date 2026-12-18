@@ -6,29 +6,32 @@ import json
 import math
 import mimetypes
 import threading
-import time
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from .data import load_draws, write_json_atomic
+from .ai import AISelectionError
+from .data import load_draws
 from .predictor import generate_prediction, prediction_profile
+from .runtime import cached_prediction, read_state
+from .journal import PredictionJournal
+from .gold import GoldError
+from .gold_history import GoldHistoryError, HistoryQuery
 
 
 # 默认值对应“未启用 AI”的统计模式；主程序启用 AI 后会显式传入另一个标识。
 DEFAULT_PREDICTION_PROFILE = prediction_profile()
 DEFAULT_AI_FALLBACK_RETRY_SECONDS = 600
 
-# ThreadingHTTPServer 会并发处理请求。用一把进程内锁避免缓存未生成时重复调用付费 AI。
-_PREDICTION_LOCK = threading.Lock()
-
-
-def security_headers() -> list[tuple[str, str]]:
+def security_headers(*, fluxword: bool = False) -> list[tuple[str, str]]:
     """返回每个响应都要携带的浏览器安全头。"""
+    policy = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'none'"
+    if fluxword:
+        policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
     return [
-        ("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'none'"),
+        ("Content-Security-Policy", policy),
         ("X-Content-Type-Options", "nosniff"),
         ("X-Frame-Options", "DENY"),
         ("Referrer-Policy", "no-referrer"),
@@ -38,8 +41,40 @@ def security_headers() -> list[tuple[str, str]]:
 
 
 def resolve_static_path(web_root: Path, request_path: str) -> Path | None:
-    """把 URL 转成静态文件路径，并阻止 ../ 逃出 web 目录。"""
-    relative = unquote(request_path).split("?", 1)[0].lstrip("/") or "index.html"
+    """解析页面与资源；FluxWord 使用独立目录，拒绝目录穿越。"""
+    path = unquote(request_path).split("?", 1)[0]
+    if "\\" in path or "\x00" in path or any(part in {".", ".."} for part in path.split("/")):
+        return None
+    pages = {"/": "home/index.html", "/index.html": "home/index.html",
+             "/flux-exam/": "flux-exam/index.html",
+             "/dlt/": "index.html", "/dlt/index.html": "index.html",
+             "/gold/": "gold.html", "/gold/index.html": "gold.html"}
+    relative = pages.get(path)
+    if path.startswith("/flux-exam/") and path != "/flux-exam/":
+        if path.removeprefix("/flux-exam/") not in {"index.html", "app.js", "training.js", "style.css", "training.css", "icons.svg"}:
+            return None
+        relative = path.lstrip("/")
+    elif path in {"/flux-word/", "/flux-word/index.html"}:
+        relative = "flux-word/index.html"
+    elif path.startswith("/flux-word/"):
+        asset = path.removeprefix("/flux-word/")
+        if not asset.startswith(("assets/", "icons/")):
+            return None
+        relative = "flux-word/" + asset
+    if relative is None:
+        # 子页面资源各有命名空间，避免首页和 DLT 的 app.js 相互覆盖。
+        for prefix, assets in (
+            ("/dlt/", {"styles.css", "app.js", "journal.js", "admin.js", "favicon.svg", "favicon.ico"}),
+            ("/gold/", {"styles.css", "gold.js", "gold-history.js", "favicon.svg", "favicon.ico"}),
+        ):
+            if path.startswith(prefix):
+                relative = path[len(prefix):]
+                if relative not in assets:
+                    return None
+                break
+        else:
+            # 保留原根路径资源，兼容已打开的旧页面及本机管理页。
+            relative = path.lstrip("/")
     candidate = (web_root / relative).resolve()
     root = web_root.resolve()
     try:
@@ -55,6 +90,12 @@ def health_payload(draws: list[dict[str, Any]], service_status: dict[str, bool] 
     """组合数据健康信息和主程序注入的非敏感运行模式。"""
     value: dict[str, Any] = {"status": "ok", "draw_count": len(draws), "latest_issue": draws[0]["issue"]}
     value.update(service_status or {})
+    if value.get("scheduler_enabled") and value.get("scheduler_alive") is False:
+        value["status"] = "degraded"
+    if value.get("gold_notify_enabled") and value.get("gold_scheduler_alive") is False:
+        value["status"] = "degraded"
+    if value.get("gold_history_auto_update") and value.get("gold_history_scheduler_alive") is False:
+        value["status"] = "degraded"
     return value
 
 
@@ -83,46 +124,9 @@ def _read_prediction(
     predict_func: Callable[[list[dict[str, Any]]], dict[str, Any]] = generate_prediction,
     expected_profile: str = DEFAULT_PREDICTION_PROFILE,
     fallback_retry_seconds: int = DEFAULT_AI_FALLBACK_RETRY_SECONDS,
-) -> dict[str, Any]:
-    """优先读取同一期、同一模型配置的缓存，否则重新生成预测。"""
-    if fallback_retry_seconds < 0:
-        raise ValueError("fallback_retry_seconds 不能小于 0")
-
-    def cached_value(prediction_path: Path, latest_issue: str) -> dict[str, Any] | None:
-        if not prediction_path.exists():
-            return None
-        try:
-            value = json.loads(prediction_path.read_text(encoding="utf-8"))
-            if not isinstance(value, dict):
-                return None
-            # 数据或模型配置变化时不能继续使用旧缓存。
-            if value.get("based_on_issue") != latest_issue or value.get("generation_profile") != expected_profile:
-                return None
-            ai = value.get("ai")
-            if isinstance(ai, dict) and ai.get("status") == "fallback":
-                # 回退结果只短暂缓存，冷却结束后重新尝试外部 AI。
-                age_seconds = max(0.0, time.time() - prediction_path.stat().st_mtime)
-                if age_seconds >= fallback_retry_seconds:
-                    return None
-            return value
-        except (OSError, json.JSONDecodeError):
-            return None
-
-    draws = load_draws(data_path)
-    latest_issue = draws[0]["issue"]
-    prediction_path = runtime_dir / "latest_prediction.json"
-    value = cached_value(prediction_path, latest_issue)
-    if value is not None:
-        return value
-
-    with _PREDICTION_LOCK:
-        # 等待锁期间另一个请求可能已经生成了缓存，所以进入锁后必须再次检查。
-        value = cached_value(prediction_path, latest_issue)
-        if value is not None:
-            return value
-        prediction = predict_func(draws)
-        write_json_atomic(prediction_path, prediction)
-        return prediction
+) -> dict[str, Any] | None:
+    """兼容旧函数签名，但只读有效缓存；保留的预测/冷却参数不再执行。"""
+    return cached_prediction(runtime_dir, load_draws(data_path), expected_profile)
 
 
 def create_handler(
@@ -132,11 +136,14 @@ def create_handler(
     web_root: Path,
     predict_func: Callable[[list[dict[str, Any]]], dict[str, Any]] = generate_prediction,
     expected_profile: str = DEFAULT_PREDICTION_PROFILE,
-    service_status: dict[str, bool] | None = None,
+    service_status: dict[str, bool] | Callable[[], dict[str, bool]] | None = None,
+    admin=None,
+    gold=None,
+    gold_history=None,
 ):
     """创建绑定项目路径和预测函数的请求处理器类。"""
     class Handler(BaseHTTPRequestHandler):
-        server_version = "DLTService/0.4"
+        server_version = "DLTService/0.7.0"
         sys_version = ""
 
         def version_string(self) -> str:
@@ -151,7 +158,7 @@ def create_handler(
             self.send_response(status)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(length))
-            for key, value in security_headers():
+            for key, value in security_headers(fluxword=urlsplit(self.path).path.startswith('/flux-word/')):
                 self.send_header(key, value)
             self.end_headers()
 
@@ -169,20 +176,124 @@ def create_handler(
         def _handle(self, *, head_only: bool = False) -> None:
             """按路径分派健康检查、预测、历史数据和静态资源请求。"""
             parsed = urlsplit(self.path)
+            if parsed.path == "/api/version":
+                import hashlib
+                root = web_root.parent
+                result = {"module": "dlt", "release": "development"}
+                marker = root / "RELEASE-CODE.sha256"
+                if marker.is_file():
+                    result["release"] = hashlib.sha256(marker.read_bytes()).hexdigest()
+                manifest = root / "integrations/fluxword/source-manifest.json"
+                if manifest.is_file():
+                    result["fluxwordSourceManifest"] = hashlib.sha256(manifest.read_bytes()).hexdigest()
+                self._send_json(result, head_only=head_only)
+                return
+            redirects = {"/dlt": "/dlt/", "/gold": "/gold/", "/flux-word": "/flux-word/",
+                         "/flux-exam": "/flux-exam/",
+                         "/gold.html": "/gold/", "/dlt/gold.html": "/gold/"}
+            if parsed.path in redirects:
+                self.send_response(HTTPStatus.PERMANENT_REDIRECT)
+                # 目标只来自固定表，不反射请求 URL 或 Host。
+                self.send_header("Location", redirects[parsed.path])
+                self.send_header("Content-Length", "0")
+                for key, value in security_headers():
+                    self.send_header(key, value)
+                self.end_headers()
+                return
+            if parsed.path in {"/api/gold/history", "/api/gold/history/series"}:
+                series = parsed.path.endswith("/series")
+                try:
+                    query = HistoryQuery.parse(parsed.query, series=series)
+                except ValueError as exc:
+                    self._send_json({"code": "gold_history_invalid_query", "error": str(exc)}, HTTPStatus.BAD_REQUEST, head_only=head_only)
+                    return
+                if gold_history is None:
+                    self._send_json({"code": "gold_history_disabled", "error": "历史行情尚未启用，请联系管理员配置历史数据服务"}, HTTPStatus.SERVICE_UNAVAILABLE, head_only=head_only)
+                    return
+                if head_only:
+                    self._headers(HTTPStatus.OK, "application/json; charset=utf-8", 0)
+                    return
+                try:
+                    payload = gold_history.fetch(query, series=series)
+                except GoldHistoryError as exc:
+                    self._send_json({"code": exc.code, "error": str(exc)}, HTTPStatus(exc.status))
+                    return
+                except Exception as exc:
+                    self.log_message("gold history unavailable (%s)", type(exc).__name__)
+                    self._send_json({"code": "gold_history_unavailable", "error": "历史金价暂不可用，请稍后重试"}, HTTPStatus.SERVICE_UNAVAILABLE)
+                    return
+                self._send_json(payload)
+                return
+            if parsed.path == "/api/gold":
+                if gold is None:
+                    self._send_json({"code": "gold_disabled", "error": "金价功能尚未配置"}, HTTPStatus.SERVICE_UNAVAILABLE, head_only=head_only)
+                    return
+                if head_only:
+                    self._headers(HTTPStatus.OK, "application/json; charset=utf-8", 0)
+                    return
+                try:
+                    quote = gold.fetch()
+                except GoldError as exc:
+                    self._send_json({"code": exc.code, "error": str(exc)}, HTTPStatus(exc.status))
+                    return
+                except Exception as exc:
+                    self.log_message("gold unavailable (%s)", type(exc).__name__)
+                    self._send_json({"code": "gold_unavailable", "error": "金价服务暂不可用，请稍后刷新"}, HTTPStatus.BAD_GATEWAY)
+                    return
+                self._send_json(quote)
+                return
+            if parsed.path.startswith("/api/admin/"):
+                if admin is None:
+                    self._send_json({"error": "管理接口只在 SSH 管理端口可用"}, HTTPStatus.NOT_FOUND, head_only=head_only)
+                else:
+                    admin.handle(self, head_only=head_only)
+                return
+            if parsed.path == "/api/status":
+                try:
+                    state = read_state(runtime_dir / "service_state.json")
+                except RuntimeError:
+                    state = {"message": "数据库状态不可用，已闭锁生成"}
+                self._send_json({"status": state.get("status", "idle"), "message": state.get("message", "网页只读取保存结果，不调用 AI"),
+                                 "admin_port": admin is not None}, head_only=head_only)
+                return
+            if parsed.path == "/api/journal":
+                query = parse_qs(parsed.query)
+                try:
+                    page = int(query.get("page", ["1"])[0])
+                    size = int(query.get("page_size", ["10"])[0])
+                    payload = PredictionJournal(runtime_dir).snapshot(page=page, page_size=size)
+                except ValueError:
+                    self._send_json({"error": "页码至少为1，每页1至100条"}, HTTPStatus.BAD_REQUEST, head_only=head_only)
+                    return
+                except RuntimeError:
+                    self._send_json({"error": "预测账本不可用，请检查备份和权限；未调用AI"}, HTTPStatus.SERVICE_UNAVAILABLE, head_only=head_only)
+                    return
+                self._send_json(payload, head_only=head_only)
+                return
             if parsed.path == "/api/health":
                 draws = load_draws(data_path)
-                self._send_json(health_payload(draws, service_status), head_only=head_only)
+                status = service_status() if callable(service_status) else service_status
+                payload = health_payload(draws, status)
+                code = HTTPStatus.OK if payload["status"] == "ok" else HTTPStatus.SERVICE_UNAVAILABLE
+                self._send_json(payload, code, head_only=head_only)
                 return
             if parsed.path == "/api/prediction":
-                self._send_json(
-                    _read_prediction(
-                        data_path,
-                        runtime_dir,
-                        predict_func=predict_func,
-                        expected_profile=expected_profile,
-                    ),
-                    head_only=head_only,
-                )
+                try:
+                    # 公网 GET/HEAD 永远只读；不能由刷新或爬虫触发付费生成。
+                    prediction = _read_prediction(data_path, runtime_dir, expected_profile=expected_profile)
+                    if prediction is None:
+                        self._send_json({"code": "prediction_pending", "error": "暂无与当前开奖匹配的已保存预测；本次访问未调用 AI。请等待任务或管理员手动生成。"}, HTTPStatus.SERVICE_UNAVAILABLE, head_only=head_only)
+                        return
+                except Exception as exc:
+                    # 只记录异常类型，不把任意上游响应、凭证、路径或异常链暴露到日志/API。
+                    self.log_message("prediction unavailable (%s)", type(exc).__name__)
+                    if isinstance(exc, AISelectionError):
+                        payload = {"code": "ai_unavailable", "error": "AI 生成或号码校验失败，本次未生成方案；请检查 AI 服务或稍后重试。"}
+                    else:
+                        payload = {"code": "prediction_unavailable", "error": "预测暂不可用，请检查数据库连接和表权限。"}
+                    self._send_json(payload, HTTPStatus.SERVICE_UNAVAILABLE, head_only=head_only)
+                    return
+                self._send_json(prediction, head_only=head_only)
                 return
             if parsed.path == "/api/history":
                 query = parse_qs(parsed.query)
@@ -222,13 +333,24 @@ def create_handler(
                 content_type += "; charset=utf-8"
             self._send_bytes(static_path.read_bytes(), content_type, head_only=head_only)
 
+        def _safe_handle(self, *, head_only=False):
+            try:
+                self._handle(head_only=head_only)
+            except Exception as exc:
+                self.log_message("request unavailable (%s)", type(exc).__name__)
+                self._send_json({"code":"database_unavailable","error":"数据库暂不可用，请检查服务连接；本次访问未调用 AI"},
+                                HTTPStatus.SERVICE_UNAVAILABLE,head_only=head_only)
+
         def do_GET(self) -> None:  # noqa: N802
-            self._handle()
+            self._safe_handle()
 
         def do_HEAD(self) -> None:  # noqa: N802
-            self._handle(head_only=True)
+            self._safe_handle(head_only=True)
 
         def do_POST(self) -> None:  # noqa: N802
+            if admin is not None and urlsplit(self.path).path.startswith("/api/admin/"):
+                admin.handle(self)
+                return
             self._send_json({"error": "method not allowed"}, HTTPStatus.METHOD_NOT_ALLOWED)
 
     return Handler
@@ -243,7 +365,11 @@ def serve(
     web_root: Path,
     predict_func: Callable[[list[dict[str, Any]]], dict[str, Any]] = generate_prediction,
     prediction_profile: str = DEFAULT_PREDICTION_PROFILE,
-    service_status: dict[str, bool] | None = None,
+    service_status: dict[str, bool] | Callable[[], dict[str, bool]] | None = None,
+    admin_controller=None,
+    admin_port: int = 8010,
+    gold=None,
+    gold_history=None,
 ) -> None:
     """启动多线程只读 HTTP 服务；预测函数由主程序按 AI 配置注入。"""
     handler = create_handler(
@@ -253,8 +379,18 @@ def serve(
         predict_func=predict_func,
         expected_profile=prediction_profile,
         service_status=service_status,
+        gold=gold,
+        gold_history=gold_history,
     )
     server = ThreadingHTTPServer((host, port), handler)
+    admin_server = None
+    if admin_controller is not None and admin_port:
+        admin_handler = create_handler(data_path=data_path, runtime_dir=runtime_dir, web_root=web_root,
+                                       expected_profile=prediction_profile, service_status=service_status, admin=admin_controller, gold=gold, gold_history=gold_history)
+        import os
+        admin_host = "0.0.0.0" if os.getenv("DLT_IN_DOCKER") == "true" else "127.0.0.1"
+        admin_server = ThreadingHTTPServer((admin_host, admin_port), admin_handler)
+        threading.Thread(target=admin_server.serve_forever, daemon=True, name="dlt-admin").start()
     print(f"DLT service listening on http://{host}:{port}")
     try:
         server.serve_forever()
@@ -262,4 +398,7 @@ def serve(
         pass
     finally:
         server.server_close()
+        if admin_server is not None:
+            admin_server.shutdown()
+            admin_server.server_close()
 

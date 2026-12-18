@@ -4,32 +4,61 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="基于大乐透历史开奖数据的统计候选生成与解释页面">
-  <title>大乐透信号实验室</title>
-  <link rel="stylesheet" href="/styles.css">
+  <meta name="theme-color" content="#142c25">
+  <title>大乐透研究所 · 小酥的秘密基地</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="alternate icon" href="favicon.ico" type="image/x-icon">
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <!-- 两个纯装饰背景层；aria 中不需要暴露它们。 -->
-  <div class="ambient ambient-a"></div>
-  <div class="ambient ambient-b"></div>
-  <main class="shell">
+  <a class="skip-link" href="#main">跳至正文</a>
+  <div class="ambient ambient-a" aria-hidden="true"></div>
+  <div class="ambient ambient-b" aria-hidden="true"></div>
+  <div class="page-shell">
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="小酥的秘密基地首页">
+      <svg class="brand-mark" viewBox="0 0 44 44" fill="none" aria-hidden="true">
+        <rect x="1" y="1" width="42" height="42" rx="14" stroke="currentColor" stroke-opacity=".35"/>
+        <path d="M22 10C22 18 18 22 10 22C18 22 22 26 22 34C22 26 26 22 34 22C26 22 22 18 22 10Z" fill="currentColor"/>
+        <circle cx="33" cy="11" r="2" fill="currentColor"/>
+      </svg>
+      <span>小酥的秘密基地<small>XIAOSU'S LITTLE UNIVERSE</small></span>
+    </a>
+    <div class="header-right"><span class="open-badge"><i aria-hidden="true"></i>数字里的小小世界</span><a class="home-link" href="/">返回首页 <span aria-hidden="true">↗</span></a></div>
+  </header>
+  <main class="shell" id="main">
     <!-- 页头展示项目名称和当前历史数据同步状态。 -->
     <header class="topbar">
-      <div><p class="eyebrow">DLT / SIGNAL LAB</p><h1>大乐透号码研究终端</h1></div>
+      <div><p class="eyebrow"><span class="little-star" aria-hidden="true">✳</span> A LITTLE CURIOSITY / DLT</p><h1>大乐透<span>研究所。</span></h1><p class="hero-copy">在数字之间，留一点好奇。把每一期的记录，慢慢积累。</p></div>
       <div class="sync-pill" aria-live="polite">
-        <i></i><span><b>数据已同步</b><small id="syncMeta">正在读取…</small></span><em>LIVE</em>
+        <i aria-hidden="true"></i><span><b id="syncState">正在读取</b><small id="syncMeta">连接本地数据…</small></span><em id="syncBadge">WAIT</em>
       </div>
     </header>
+    <nav class="section-nav" aria-label="研究所导航"><a href="#predictions">本期候选 <span aria-hidden="true">↗</span></a><a href="#journalTitle">预测留档</a><a href="#historyTitle">往期开奖</a><a href="/gold/">现货金价 <span aria-hidden="true">↗</span></a><span class="nav-note">独立开奖 · 理性记录</span></nav>
     <!-- 风险提示始终可见，避免把统计评分误解成中奖概率。 -->
     <section class="notice" aria-label="风险提示">
-      <span class="warning">!</span>
+      <span class="warning" aria-hidden="true">!</span>
       <p>开奖是独立随机事件；候选组合来自历史统计，不改变任意单注的理论中奖概率。</p>
-      <code>1 / 21,425,712</code>
+      <code>单注一等奖 1 / 21,425,712</code>
     </section>
-    <!-- 左侧是三组候选，右侧解释当前选中组合的四个统计因子。 -->
+    <section class="panel coverage-panel" aria-labelledby="coverageTitle">
+      <div class="coverage-head">
+        <div><p class="eyebrow">10 TICKETS / TOP PRIZE COVERAGE</p><h2 id="coverageTitle">十注 · 高奖级覆盖</h2></div>
+        <span id="coverageStatus" class="coverage-status" role="status">等待组合校验</span>
+      </div>
+      <dl class="coverage-grid">
+        <div class="coverage-budget"><dt>本期总投注 · 每注追加</dt><dd id="portfolioBudget">—</dd><small id="portfolioCostDetail">固定 10 注 · 每注 ¥3</small></div>
+        <div><dt>至少一注中一等奖</dt><dd id="firstProbability">—</dd><small id="firstExact">等待计算</small></div>
+        <div><dt>至少一注中二等奖</dt><dd id="secondProbability">—</dd><small id="secondExact">等待计算</small></div>
+        <div class="coverage-total"><dt>至少一注中一等奖或二等奖</dt><dd id="topProbability">—</dd><small id="topExact">等待计算</small></div>
+      </dl>
+      <p class="fine-print">按公平独立开奖精确计算。十组前区不同即可达到十注的一、二等奖覆盖上限；部分号码重合不改变这一概率。相对三注，投入与高奖级覆盖均为原来的 10/3，单注中奖率不变。追加不改变中奖概率。</p>
+    </section>
+    <!-- 左侧展示十注，右侧解释当前选中组合的因子。 -->
     <section class="layout">
-      <article class="panel predictions">
+      <article class="panel predictions" id="predictions" aria-labelledby="predictionTitle">
         <div class="section-head">
-          <div><p class="eyebrow">NEXT DRAW / <span id="targetIssue">—</span></p><h2>模型候选组合</h2></div>
+          <div><p class="eyebrow">NEXT DRAW / <span id="targetIssue">—</span></p><h2 id="predictionTitle">本期十注候选</h2></div>
           <div class="model-meta">
             <span id="targetDate">预计日期 —</span>
             <span id="modelVersion">统计模型 —</span>
@@ -37,11 +66,11 @@
           </div>
         </div>
         <div id="recommendations" class="recommendation-list" aria-live="polite"></div>
-        <p class="fine-print">评分用于候选排序，不等同于中奖概率；生成过程保留受控随机抽样，避免伪精确。</p>
+        <p class="fine-print" id="predictionScoringNote">十注前区组合互不重复；内部评分仅用于排序，不等同于中奖概率。</p>
       </article>
       <aside class="panel explanation">
         <p class="eyebrow">EXPLANATION LAYER</p><h2>为什么是这组？</h2>
-        <p class="subtle">选择任意组合即可查看热度、遗漏、结构和差异度。</p>
+        <p class="subtle" id="explanationCopy">选择任意一注，查看当前策略提供的因子与方法说明。</p>
         <div id="factorList" class="factors"></div><hr>
         <p class="eyebrow">CURRENT SIGNALS</p>
         <div class="signal-grid">
@@ -57,7 +86,29 @@
         </ul>
       </aside>
     </section>
+    <section id="aiSeedPanel" class="panel ai-seed-panel" aria-labelledby="aiSeedTitle" hidden>
+      <div class="coverage-head"><div><p class="eyebrow">AI REFERENCE / SYSTEM GENERATION</p><h2 id="aiSeedTitle">从 AI 参考，到系统十注</h2></div><span class="journal-tag">只投注最终十注</span></div>
+      <p id="aiSeedSummary" class="subtle"></p>
+      <details class="ai-seed-details"><summary>查看 AI 原始 10 组 · 作为参考，不另计投注</summary><div id="aiSeedRows" class="ai-seed-rows"></div></details>
+      <div class="ai-weight-grid"><div><h3>前区参考权重</h3><div id="aiFrontWeights" class="ai-weight-list"></div></div><div><h3>后区参考权重</h3><div id="aiBackWeights" class="ai-weight-list"></div></div></div>
+      <p class="fine-print">次数表示号码在 AI 十组中出现的频次；加一平滑后得到各区参考分布。显示的是采样权重，不是开奖或中奖概率，AI 未选的号码仍可被系统选中。</p>
+    </section>
     <!-- 历史开奖按页读取，避免浏览器一次渲染近三千条记录。 -->
+    <section class="panel journal-panel" aria-labelledby="journalTitle">
+      <div class="history-head">
+        <div><p class="eyebrow">PREDICTION JOURNAL</p><h2 id="journalTitle">预测留档 / 开奖复盘</h2></div>
+        <span class="journal-tag">逐注核对 · 保留首版</span>
+      </div>
+      <p class="subtle">新方案十注全部追加，模拟投入 ¥30；历史三注仍按 ¥9 留档。按相同注数分组复盘，补录与事前留档分开；其他奖级及奖金待核准。</p>
+      <p id="journalSummary" role="status">正在读取预测留档…</p>
+      <div id="journalRows" class="journal-list" aria-live="polite"></div>
+      <div class="pagination" aria-label="预测留档分页">
+        <button id="journalPrevious" type="button" disabled>← 上一页</button>
+        <span id="journalPageMeta">第 — / — 页</span>
+        <button id="journalNext" type="button" disabled>下一页 →</button>
+      </div>
+      <div class="journal-review"><h3>自动复盘 / 改进提案</h3><p id="journalReview">等待评估</p><ul id="journalActions"></ul><small>复盘不调用 AI，不自动改写生产代码；历史命中分不能证明未来高奖级概率提高。</small></div>
+    </section>
     <section class="panel history-panel" aria-labelledby="historyTitle">
       <div class="history-head">
         <div>
@@ -102,24 +153,44 @@
     <section class="bottom-grid">
       <article class="panel pipeline">
         <p class="eyebrow">BACKEND PIPELINE</p>
-        <div class="pipeline-row">
+        <div class="pipeline-row" id="pipelineSteps">
           <span>数据校验<small>去重 · 日期</small></span><b>→</b>
-          <span>滚动特征<small>30 / 100 / 300</small></span><b>→</b>
-          <span>候选池<small>范围 · 结构</small></span><b>→</b>
-          <span>AI 重排<small>只选择候选 ID</small></span><b>→</b>
-          <span>本地复核<small>JSON · 合法性</small></span><b>→</b>
-          <span class="pipeline-final">推荐<small>含解释</small></span>
+          <span>AI 十组<small>生成参考号码</small></span><b>→</b>
+          <span>参考权重<small>前后区分别统计</small></span><b>→</b>
+          <span>系统候选<small>按混合权重采样</small></span><b>→</b>
+          <span>差异筛选<small>十组前区不重复</small></span><b>→</b>
+          <span class="pipeline-final">十注方案<small>概率 · 解释</small></span>
         </div>
       </article>
       <article class="budget">
-        <p class="eyebrow">RESPONSIBLE PLAY</p><h2>理性预算模式</h2>
-        <p>建议单次不超过 3 组，默认预算上限 ¥20。</p>
-        <div class="budget-line"><i></i></div><code>¥ 6 / ¥ 20</code>
+        <p class="eyebrow">RESPONSIBLE PLAY</p><h2>固定 10 注 · 全部追加</h2>
+        <p>基本 ¥20 + 追加 ¥10，合计 ¥30。按设定预算记录，不因连续未中而翻倍或追损。</p>
+        <div class="budget-line"><i></i></div><code>10 注 × ¥3</code>
       </article>
     </section>
-    <footer><span>统计研究用途 · 不构成投资或投注建议</span><span id="basedOn">数据截至 —</span></footer>
+    <section class="panel operations" aria-labelledby="operationTitle">
+      <div class="coverage-head"><div><p class="eyebrow">OPERATIONS / GUARDED AI</p><h2 id="operationTitle">开奖与运行控制</h2></div><span class="coverage-status">网页只读 · 不触发 AI</span></div>
+      <p id="operationStatus" role="status">正在读取任务状态…</p>
+      <p id="adminPublicNote" class="fine-print">开奖未更新会单独提醒。手动录入、生成和重启请通过 SSH 隧道打开本机管理页；公网不开放写入按钮。</p>
+      <div id="adminLocal" hidden>
+        <form id="adminUnlock" class="admin-unlock"><label for="adminToken">管理令牌</label><input id="adminToken" type="password" autocomplete="off" required placeholder="仅本页内存保存"><button type="submit">解锁管理</button></form>
+        <div id="adminControls" hidden>
+          <p id="adminSummary"></p><p id="adminTask" class="fine-print"></p>
+          <div class="admin-actions"><button id="adminRefresh" type="button">刷新状态 · 免费</button><button id="adminCheck" type="button">检查开奖 · 不调用 AI</button><button id="adminGenerate" type="button" class="paid-action">生成 / 手动重试 AI</button><button id="adminRestart" type="button" class="restart-action">重启项目服务</button></div>
+          <form id="manualDrawForm" class="manual-draw">
+            <h3>手动补录实际开奖</h3><p class="fine-print">仅录入你已核实的开奖结果。保存并发送开奖通知，不自动生成预测。</p>
+            <div class="manual-grid"><label>五位期号<input id="manualIssue" pattern="[0-9]{5}" placeholder="26122" required></label><label>开奖日期<input id="manualDate" type="date" required></label><label>前区 5 个号码（升序）<input id="manualFront" placeholder="01 08 16 24 35" required></label><label>后区 2 个号码（升序）<input id="manualBack" placeholder="03 12" required></label></div>
+            <label class="check-label"><input id="confirmReplace" type="checkbox">确认更正已存在的同一期记录（新增不用勾选）</label><button type="submit">保存开奖并通知 · 不调用 AI</button>
+          </form>
+        </div><p id="adminMessage" role="status" aria-live="polite"></p>
+      </div>
+    </section>
   </main>
+  <footer class="site-footer"><div><a href="/">小酥的秘密基地</a><p>统计研究用途 · 不构成投资或投注建议</p></div><span id="basedOn">数据截至 —</span><a class="back-top" href="#main">回到上面 ↑</a></footer>
+  </div>
   <!-- defer 表示先解析 HTML，再执行脚本，避免脚本找不到页面元素。 -->
-  <script src="/app.js" defer></script>
+  <script src="app.js" defer></script>
+  <script src="journal.js" defer></script>
+  <script src="admin.js" defer></script>
 </body>
 </html>
