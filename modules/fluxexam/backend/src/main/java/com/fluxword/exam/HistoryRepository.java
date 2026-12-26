@@ -41,18 +41,18 @@ public class HistoryRepository {
         """;
 
     public Page page(long userId, boolean essay, LocalDate day, long before) {
-        return page(userId, essay, day, before, "", "");
+        return page(userId, essay, day, day, before, "", "");
     }
 
-    public Page page(long userId, boolean essay, LocalDate day, long before, String category, String point) {
+    public Page page(long userId, boolean essay, LocalDate day, LocalDate through, long before,
+                     String category, String point) {
         List<Object> args = new ArrayList<>();
         args.add(userId);
         String from = essay ? ESSAY_HISTORY : CHOICE_HISTORY;
         if (day != null) {
-            var start = day.atStartOfDay(BEIJING);
             from += " AND a.created_at>=? AND a.created_at<? ";
-            args.add(start.toOffsetDateTime());
-            args.add(start.plusDays(1).toOffsetDateTime());
+            args.add(day.atStartOfDay(BEIJING).toOffsetDateTime());
+            args.add(through.plusDays(1).atStartOfDay(BEIJING).toOffsetDateTime());
         }
         // Keep the other topics available when the user drills into one of them.
         List<Topic> topics = !essay && before == 0 ? mistakeTopics(from, args) : List.of();
@@ -61,9 +61,7 @@ public class HistoryRepository {
             args.add(category);
             args.add(point);
         }
-        String score = essay ? "" : ", count(*) FILTER (WHERE a.correct) AS correct ";
-        var totals = db.queryForMap("SELECT count(*) AS total, coalesce(sum(a.elapsed_ms),0) AS duration "
-                + score + from, args.toArray());
+        var totals = totals(essay, from, args);
         List<Map<String,Object>> retry = List.of();
         if (!essay && before == 0 && !totals.get("total").equals(totals.get("correct"))) {
             retry = pendingMistakes(from, args);
@@ -82,6 +80,23 @@ public class HistoryRepository {
         boolean more = rows.size() > PAGE_SIZE;
         if (more) rows.removeLast();
         return new Page(rows, totals, more, retry, topics);
+    }
+
+    private Map<String,Object> totals(boolean essay, String from, List<Object> args) {
+        if (essay) {
+            return db.queryForMap("SELECT count(*) AS total, coalesce(sum(a.elapsed_ms),0) AS duration "
+                    + from, args.toArray());
+        }
+        // Rank after date and topic filters, before applying the page cursor.
+        return db.queryForMap("""
+            SELECT count(*) AS total, coalesce(sum(elapsed_ms),0) AS duration,
+                   count(*) FILTER (WHERE correct) AS correct,
+                   count(*) FILTER (WHERE attempt=1) AS questions,
+                   count(*) FILTER (WHERE attempt=1 AND correct) AS first_correct
+            FROM (
+                SELECT a.elapsed_ms,a.correct,
+                       row_number() OVER (PARTITION BY a.question_id ORDER BY a.id) AS attempt
+            """ + from + ") ranked", args.toArray());
     }
 
     // The date selects mistakes. A correction on any later day retires that mistake.

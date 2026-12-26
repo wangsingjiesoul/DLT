@@ -128,6 +128,28 @@ class HistoryIntegrationTest {
         assertThat(history.page(uid, false, null, 0).retry()).isEmpty();
     }
 
+    @Test void rangeCountsFirstAttemptsWithinInclusiveBeijingDatesAndRetiresLaterCorrections() {
+        long uid = account();
+        long paper = paper(uid, 4);
+        answer(uid, paper, 1, -1, true);
+        answer(uid, paper, 1, 0, false);
+        answer(uid, paper, 1, 86400, true);
+        answer(uid, paper, 2, 86401, true);
+        answer(uid, paper, 2, 86402, false);
+        answer(uid, paper, 3, 7 * 86400 - 1, false);
+        answer(uid, paper, 4, 7 * 86400, false);
+        answer(uid, paper, 3, 7 * 86400 + 1, true);
+        var week = history.page(uid, false, DAY, DAY.plusDays(6), 0, "数量", "计算");
+        assertThat(week.totals()).containsEntry("total", 5L).containsEntry("correct", 2L)
+                .containsEntry("questions", 3L).containsEntry("first_correct", 1L)
+                .containsEntry("duration", 15000L);
+        assertThat(week.topics()).containsExactly(new HistoryRepository.Topic("数量", "计算", 3, 3, 1));
+        assertThat(week.retry()).singleElement().satisfies(row -> assertThat(row).containsEntry("source_position", 2));
+        assertThat(week.rows()).hasSize(5);
+        assertThat(history.page(uid, false, DAY.plusDays(1), 0).totals())
+                .containsEntry("questions", 2L).containsEntry("first_correct", 2L);
+    }
+
     @Test void mistakeTopicsCountRepeatedErrorsAndFilterByCategoryAcrossPages() {
         long uid = account();
         long paper = paper(uid, 3);
@@ -140,7 +162,7 @@ class HistoryIntegrationTest {
         answer(uid, paper, 2, 31, false);
         answer(uid, paper, 2, 32, true);
         answer(uid, paper, 3, 33, false);
-        var page = history.page(uid, false, DAY, 0, "数量", "计算");
+        var page = history.page(uid, false, DAY, DAY, 0, "数量", "计算");
         assertThat(page.topics()).containsExactly(
                 new HistoryRepository.Topic("数量", "计算", 32, 2, 1),
                 new HistoryRepository.Topic("资料", "计算", 1, 1, 1));
@@ -149,11 +171,12 @@ class HistoryIntegrationTest {
         assertThat(page.rows()).hasSize(30).allMatch(row -> "数量".equals(row.get("category")));
         assertThat(page.retry()).singleElement().satisfies(row -> assertThat(row).containsEntry("source_position", 1));
         long cursor = (Long) page.rows().getLast().get("id");
-        var next = history.page(uid, false, DAY, cursor, "数量", "计算");
+        var next = history.page(uid, false, DAY, DAY, cursor, "数量", "计算");
+        assertThat(next.totals()).isEqualTo(page.totals());
         assertThat(next.rows()).hasSize(3);
         assertThat(next.topics()).isEmpty();
         answer(uid, paper, 1, 86400, true);
-        var corrected = history.page(uid, false, DAY, 0, "数量", "计算");
+        var corrected = history.page(uid, false, DAY, DAY, 0, "数量", "计算");
         assertThat(corrected.topics().getLast()).isEqualTo(new HistoryRepository.Topic("数量", "计算", 32, 2, 0));
         assertThat(corrected.retry()).isEmpty();
         assertThat(history.page(uid, false, null, 0).topics().getLast().mistakes()).isEqualTo(33);

@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import org.springframework.beans.factory.annotation.Value;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -205,12 +206,26 @@ public class TrainingController {
 
     @GetMapping("/history/{subject}")
     public HistoryRepository.Page history(@RequestAttribute("user") User user, @PathVariable String subject,
-            @RequestParam(defaultValue="") String day, @RequestParam(defaultValue="0") long before,
+            @RequestParam(defaultValue="") String day, @RequestParam(defaultValue="") String through,
+            @RequestParam(defaultValue="0") long before,
             @RequestParam(defaultValue="") String category, @RequestParam(defaultValue="") String point) {
         boolean essay = essaySubject(subject);
         if (before < 0 || category.isEmpty() != point.isEmpty() || (essay && !point.isEmpty())) throw bad();
-        LocalDate date = day.isEmpty() ? null : LocalDate.parse(day);
-        return history.page(user.getId(), essay, date, before, category, point);
+        LocalDate start = historyDate(day);
+        LocalDate end = through.isEmpty() ? start : historyDate(through);
+        if (end != null && (start == null || end.isBefore(start))) throw bad();
+        return history.page(user.getId(), essay, start, end, before, category, point);
+    }
+
+    private static LocalDate historyDate(String value) {
+        if (value.isEmpty()) return null;
+        try {
+            LocalDate date = LocalDate.parse(value);
+            if (date.getYear() < 1 || date.getYear() > 9999) throw bad();
+            return date;
+        } catch (DateTimeParseException invalid) {
+            throw bad();
+        }
     }
 
     @GetMapping("/history/{subject}/{id}")
