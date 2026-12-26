@@ -34,7 +34,7 @@ public class ChoiceRoundController {
     public record Feedback(UUID eventId, String choice, int elapsedMs, boolean correct, String answer,
                            String explanation) {}
     public record Progress(long id, long paper_id, String category, int source_position, boolean favorite,
-                           Boolean last_correct, Feedback result) {}
+                           Boolean last_correct, boolean answeredToday, Feedback result) {}
 
     private static final String VISIBLE_REFS = """
         FROM jsonb_to_recordset(CAST(:refs AS jsonb)) AS r(id bigint,paper_id bigint,"eventId" uuid)
@@ -74,6 +74,8 @@ public class ChoiceRoundController {
         return db.query("""
             SELECT q.id,p.id AS paper_id,q.category,coalesce(pq.source_no,pq.position) AS source_position,
                    f.user_id IS NOT NULL AS favorite,g.correct AS last_correct,
+                   (g.created_at AT TIME ZONE 'Asia/Shanghai')::date =
+                       (now() AT TIME ZONE 'Asia/Shanghai')::date AS answered_today,
                    a.event_id,a.choice,a.elapsed_ms,a.correct,
                    CASE WHEN a.id IS NOT NULL THEN q.answer END AS answer,
                    CASE WHEN a.id IS NOT NULL THEN q.explanation END AS explanation
@@ -89,7 +91,7 @@ public class ChoiceRoundController {
                         row.getString("explanation"));
                 return new Progress(row.getLong("id"), row.getLong("paper_id"), row.getString("category"),
                         row.getInt("source_position"), row.getBoolean("favorite"),
-                        row.getObject("last_correct", Boolean.class), result);
+                        row.getObject("last_correct", Boolean.class), row.getBoolean("answered_today"), result);
             });
     }
 }

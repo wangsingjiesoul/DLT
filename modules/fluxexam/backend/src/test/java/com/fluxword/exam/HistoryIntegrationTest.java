@@ -88,6 +88,25 @@ class HistoryIntegrationTest {
         assertThat(history.page(uid, false, DAY, 0).retry().getFirst()).containsEntry("source_position", 2);
     }
 
+    @Test void resumeDistinguishesTodaysOtherPracticeFromThisRound() throws Exception {
+        var user = new User();
+        user.setId(account());
+        long paper = paper(user.getId(), 2);
+        var ids = db.queryForList("SELECT question_id FROM fluxexam_paper_questions WHERE paper_id=? ORDER BY position",
+                Long.class, paper);
+        db.update("""
+            INSERT INTO fluxexam_attempts(user_id,event_id,paper_id,question_id,choice,correct,elapsed_ms,created_at)
+            SELECT ?,gen_random_uuid(),paper_id,question_id,'B',true,3000,
+                   date_trunc('day',now(),'Asia/Shanghai') - (position-1) * interval '1 second'
+            FROM fluxexam_paper_questions WHERE paper_id=?
+            """, user.getId(), paper);
+        var refs = ids.stream().map(id -> new ChoiceRoundController.ChoiceRef(id, paper, null)).toList();
+        var rows = rounds.resume(user, new ChoiceRoundController.Round(refs));
+        assertThat(rows).hasSize(2).allMatch(row -> row.result() == null);
+        assertThat(rows).filteredOn(ChoiceRoundController.Progress::answeredToday)
+                .extracting(ChoiceRoundController.Progress::id).containsExactly(ids.getFirst());
+    }
+
     @Test void resumeRequiresTheExactAccountPaperQuestionAndEvent() throws Exception {
         var owner = new User();
         owner.setId(account());
