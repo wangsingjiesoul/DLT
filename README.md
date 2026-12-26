@@ -39,7 +39,7 @@ DLT/
 | 大乐透预测、留档和通知 | [modules/dlt](modules/dlt/) | `/dlt/` |
 | 黄金行情、日线和推送 | [modules/gold](modules/gold/) | `/gold/` |
 | 流词账号、词书和复习 | [modules/fluxword](modules/fluxword/) | `/flux-word/` |
-| 知岸行测、申论、备考计划、七日复盘与错题重练 | [modules/fluxexam](modules/fluxexam/) | `/flux-exam/` |
+| 知岸行测与申论、备考计划、本机续练、七日复盘与错题重练 | [modules/fluxexam](modules/fluxexam/) | `/flux-exam/` |
 
 每个模块按需设置 `backend/`、`web/`、`scripts/`、`tests/`、`docs/`。站点入口是 `main.py`，共用服务在 [server](server/)，全站数据库迁移按编号放在 [deploy/sql](deploy/sql/)。
 
@@ -58,6 +58,8 @@ DLT/
 首页「今日概览」展示最近开奖及首版留档核对状态、Au99.99 最近交易日收盘价和较前收涨跌幅。登录学习账号后还能查看流词当日目标、释义与拼写待练量、知岸行测进度和错题数。切回首页标签页时自动更新两张学习卡片，跨过北京时间零点后刷新全部概览。统计以已同步记录为准。
 
 知岸支持考试倒计时、行测与申论每日计划。点击计划进度可以继续练习，展开「近 7 天」并点击题数可按日期和科目复盘。行测答题记录显示作答正确率，点「重练错题」可按所选日期练习尚未订正的题目。已完成 023 的站点需在学习库执行 `deploy/sql/024_fluxexam_study_plans.sql`，再更新两个服务。
+
+行测随机刷题、自适应训练和每日行测支持[本机续练](modules/fluxexam/docs/fluxexam.md#行测本机续练)。在同一浏览器登录原账号后，从行测题库选择未完成的练习即可接着做。换设备仍可在答题记录中查看已提交的作答。
 
 FluxWord 卡片和拼写答案支持浏览器朗读，可选美式/英式，已有例句可单独朗读；无需 OSS 或语音密钥，详见 [发音说明](modules/fluxword/docs/fluxword-pronunciation.md)。
 

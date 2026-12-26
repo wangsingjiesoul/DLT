@@ -9,7 +9,10 @@ ASSETS = {
     "home": ("app.js", "style.css", "favicon.svg"),
     "dlt": ("styles.css", "app.js", "journal.js", "admin.js"),
     "gold": ("styles.css", "gold.js", "gold-history.js"),
-    "fluxexam": ("app.js", "training.js", "history.js", "study-plan.js", "style.css", "training.css", "study-plan.css", "icons.svg"),
+    "fluxexam": (
+        "app.js", "training.js", "history.js", "round-recovery.js", "study-plan.js",
+        "style.css", "training.css", "study-plan.css", "icons.svg",
+    ),
 }
 REDIRECTS = {route.rstrip("/"): route for route in ROUTES.values() if route != "/"}
 REDIRECTS.update({"/gold.html": ROUTES["gold"], "/dlt/gold.html": ROUTES["gold"]})

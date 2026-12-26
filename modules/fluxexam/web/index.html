@@ -12,6 +12,7 @@
   <script src="./app.js" defer></script>
   <script src="./training.js" defer></script>
   <script src="./history.js" defer></script>
+  <script src="./round-recovery.js" defer></script>
   <script src="./study-plan.js" defer></script>
 </head>
 <body>
@@ -95,6 +96,17 @@
           <select id="province" aria-label="试卷地区"></select>
         </div>
       </div>
+      <section id="resumePanel" aria-label="本机未完成的行测练习" hidden>
+        <div class="resume-info">
+          <label for="roundList">本机续练</label>
+          <select id="roundList"></select>
+          <p id="roundDetail"></p>
+        </div>
+        <div class="resume-actions">
+          <button id="discardRound">移除</button>
+          <button id="resumeRound" class="primary">继续练习<svg><use href="icons.svg#arrow-right"/></svg></button>
+        </div>
+      </section>
       <section id="adaptive" aria-labelledby="adaptiveTitle" hidden>
         <div class="plan-heading">
           <h2 id="adaptiveTitle">自适应训练</h2>
@@ -187,6 +199,7 @@
         </article>
         <aside>
           <div class="total"><strong>答题卡</strong><span id="count"></span></div>
+          <p id="roundWarning" role="status" hidden></p>
           <progress id="progress" aria-label="答题进度"></progress>
           <p id="planResult" role="status" hidden></p>
           <div id="grid"></div>

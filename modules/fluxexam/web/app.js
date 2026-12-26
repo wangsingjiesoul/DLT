@@ -282,6 +282,7 @@ async function loadCatalog(region) {
   $("paperSearch").hidden = papers.length<2;
   renderPapers();
   $("catalog").hidden = false;
+  roundRecovery.show();
   studyPlan.refresh();
 }
 
@@ -304,7 +305,11 @@ function openPractice(scope, pages = [0], paging = false) {
   run(async () => {
     const params = new URLSearchParams({province,category,point,mode:review,after:pages.at(-1)});
     let rows = scope.rows;
-    if (scope.adaptive) {
+    let restored;
+    if (scope.checkpoint) {
+      restored = await roundRecovery.restore(scope.checkpoint);
+      rows = restored.rows;
+    } else if (scope.adaptive) {
       const plan = new URLSearchParams({province,limit:$("planSize").value});
       if (scope.daily) {
         plan.set("province", "");
@@ -326,16 +331,21 @@ function openPractice(scope, pages = [0], paging = false) {
     const round = rows.map((q,i) => paper ? {...q,paper_id:paper.id} : {...q,position:i+1});
     const freshRound = scope.adaptive || scope.fromHistory;
     if (freshRound) {
-      for (const q of round) q.last_correct = null;
+      for (const q of round) q.last_correct = q.result?.correct ?? null;
     }
-    if (scope.random || freshRound) await loadRandomBatch(round,round[0]);
+    if (scope.random || freshRound) {
+      const first = restored ? round.find(q => q.id === restored.target) : round[0];
+      await loadRandomBatch(round, first);
+    }
     if (returning) return;
     if (!paging) {
       if (!scope.fromHistory) homeScroll = window.scrollY;
       history.pushState({practice:true},"",location.pathname);
     }
     pause();
-    selection = {...scope, freshRound};
+    roundRecovery.save();
+    selection = {...scope, freshRound, checkpoint:roundRecovery.begin(scope),
+      day:scope.day || todayCN(), region:scope.region ?? (scope.daily ? "" : province)};
     cursors = pages;
     $("batches").hidden = paper || (!rows.at(-1).has_more && pages.length===1);
     $("earlier").disabled = pages.length===1;
@@ -349,8 +359,8 @@ function openPractice(scope, pages = [0], paging = false) {
     if (scope.random) $("origin").textContent = drawLabel(scope.random,rows.length);
     if (scope.adaptive) {
       $("title").textContent = scope.daily ? "今日行测计划" : "行测自适应训练";
-      const region = scope.daily ? "全国" : province || "全国";
-      $("origin").textContent = `${region} / 本轮 ${rows.length} 题`;
+      if (scope.daily && selection.day !== todayCN()) $("title").textContent = `${selection.day} 行测计划`;
+      $("origin").textContent = `${selection.region || "全国"} / 本轮 ${rows.length} 题`;
     }
     if (scope.fromHistory) {
       $("title").textContent = "行测错题重练";
@@ -364,23 +374,25 @@ function openPractice(scope, pages = [0], paging = false) {
     $("category").hidden = new Set(rows.map(q=>q.category)).size < 2;
     document.querySelector("#workspace nav").hidden = review !== "all";
     document.querySelector("#workspace .toolbar").hidden = freshRound || (review !== "all" && $("category").hidden);
-    await setupPractice(review);
+    await setupPractice(review, restored?.target);
+    if (restored?.missing) message(`已跳过 ${restored.missing} 道不可用的题目。`);
     window.scrollTo(0,0);
   });
 }
 $("earlier").onclick = () => openPractice(selection,cursors.slice(0,-1),true);
 $("later").onclick = () => openPractice(selection,[...cursors,questions.at(-1).id],true);
 
-async function setupPractice(review) {
+async function setupPractice(review, targetId) {
   $("category").replaceChildren(new Option("全部题型",""),
     ...Array.from(new Set(questions.map(q => q.category)), c => new Option(c,c)));
-  await changeMode(review, !selection.random);
+  await changeMode(review, !selection.random, targetId);
 }
 
 function returnHome() {
   if (busy) { returning=true; return; }
   const toRecords = !$("workspace").hidden && selection.fromHistory && history.state?.records;
   pause();
+  roundRecovery.save();
   imageVersion++;
   queue = [];
   questions = [];
@@ -422,19 +434,21 @@ $("year").onchange = renderPapers;
 $("reviewWrong").onclick = () => openPractice({review:"wrong"});
 $("reviewSaved").onclick = () => openPractice({review:"saved"});
 
-async function changeMode(next, resume = false) {
+async function changeMode(next, resume = false, targetId) {
   message();
   const category = $("category").value;
   // Freeze membership while reviewing; a correct answer must not remove the active explanation.
   const filtered = questions.filter(q => (!category || category === q.category) &&
     (next === "all" || (next === "wrong" ? q.last_correct === false : q.favorite)));
-  const target = resume ? Math.max(0, filtered.findIndex(q => q.last_correct === null)) : 0;
+  let target = 0;
+  if (targetId) target = filtered.findIndex(q => q.id === targetId);
+  else if (resume) target = Math.max(0, filtered.findIndex(q => q.last_correct === null));
   await loadRandomBatch(questions,filtered[target]);
   queue = filtered;
   mode = next;
   activeCategory = category;
   for (const button of modes) button.setAttribute("aria-pressed", button.dataset.mode === mode);
-  if (mode === "wrong") {
+  if (mode === "wrong" && !selection.random) {
     for (const q of queue) {
       if (q.result) q.spent = 0;
       q.result = null;
@@ -444,8 +458,9 @@ async function changeMode(next, resume = false) {
 }
 
 function stats() {
-  const done = queue.filter(q => q.last_correct !== null);
-  const right = done.filter(q => q.last_correct).length;
+  const score = q => selection.random ? q.result?.correct ?? null : q.last_correct;
+  const done = queue.filter(q => score(q) !== null);
+  const right = done.filter(score).length;
   $("wrong").textContent = questions.filter(q => q.last_correct === false).length;
   $("saved").textContent = questions.filter(q => q.favorite).length;
   $("count").textContent = `${done.length} / ${queue.length}`;
@@ -461,9 +476,10 @@ function stats() {
   $("grid").replaceChildren(...queue.map((q, i) => {
     const button = document.createElement("button");
     button.textContent = q.position;
-    button.className = q.last_correct === null ? "" : q.last_correct ? "right" : "miss";
+    const correct = score(q);
+    button.className = correct === null ? "" : correct ? "right" : "miss";
     button.setAttribute("aria-current", i === index);
-    button.setAttribute("aria-label", `第 ${q.position} 题，${q.last_correct === null ? "未答" : q.last_correct ? "正确" : "错误"}`);
+    button.setAttribute("aria-label", `第 ${q.position} 题，${correct === null ? "未答" : correct ? "正确" : "错误"}`);
     button.onclick = () => show(i, true);
     return button;
   }));
@@ -610,6 +626,7 @@ function renderQuestion(n, scroll = false) {
     return;
   }
   q.spent ??= 0;
+  roundRecovery.save();
   tick();
   $("position").textContent = `第 ${q.position} 题`;
   $("topic").textContent = `${q.category} · ${q.knowledge_point}`;
@@ -644,7 +661,7 @@ function renderQuestion(n, scroll = false) {
   }));
   $("feedback").hidden = !q.result;
   $("retry").hidden = !q.result && !q.pending;
-  $("retry").textContent = q.pending ? "重试提交" : "重新作答";
+  $("retry").textContent = q.pending ? `重试提交 ${q.pending.choice}` : "重新作答";
   if (q.result) {
     $("feedback").className = q.result.correct ? "" : "miss";
     $("verdict").textContent = q.result.correct ? `回答正确 · ${q.result.answer}` :
@@ -677,9 +694,10 @@ function answer(q, choice) {
   run(async () => {
     pause();
     q.pending ??= {eventId:crypto.randomUUID(), choice, elapsedMs:q.spent};
+    roundRecovery.save();
     try {
       const result = await api(`exam/papers/${q.paper_id}/${q.id}/answer`, q.pending);
-      q.result = {...result, choice};
+      q.result = {...result, choice, eventId:q.pending.eventId};
       q.last_correct = result.correct;
       q.pending = null;
     } finally {

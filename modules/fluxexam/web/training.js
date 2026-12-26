@@ -108,7 +108,11 @@ function renderEssayCatalog() {
 }
 
 let regionsPicked=new Set(), typesPicked=new Set(), pool=[], poolVersion=0;
-const drawLabel=(filter,size)=>[(filter.regions.join("、") || "全国"),(filter.categories.join("、") || "全部题型"),size+" 题"].join(" / ");
+function drawLabel(filter, size) {
+  const parts = [filter.regions.join("、") || "全国", filter.categories.join("、") || "全部题型"];
+  if (size != null) parts.push(`${size} 题`);
+  return parts.join(" / ");
+}
 function pickList(container,values,selected,all,onChange) {
   const entries=[["",all],...values];
   container.replaceChildren(...entries.map(([value,label])=>{

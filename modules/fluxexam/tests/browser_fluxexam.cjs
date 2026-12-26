@@ -4,6 +4,56 @@ const assert = require('node:assert/strict');
 const {randomUUID} = require('node:crypto');
 const base = 'http://127.0.0.1:8037';
 
+async function checkRoundRecovery(page) {
+  await page.click('#back');
+  await page.waitForSelector('#catalog:not([inert])');
+  await page.click('#draw');
+  await page.fill('#amount','2');
+  await page.click('#startDraw');
+  await page.waitForSelector('#workspace:not([inert])');
+  assert.equal(await page.textContent('#count'),'0 / 2');
+  const first = await page.textContent('#stem');
+  const endpoint = '**/exam/papers/*/*/answer';
+  const sent = [];
+  page.on('request', request => {
+    if (request.url().endsWith('/answer')) sent.push(request.postDataJSON());
+  });
+  // The server accepted this answer but its response never reached the page.
+  await page.route(endpoint, async route => {
+    await route.fetch();
+    await route.abort();
+  }, {times:1});
+  await page.click('.choice:first-child');
+  await page.waitForSelector('#retry');
+  await page.reload();
+  await page.click('#resumeRound');
+  await page.waitForSelector('#feedback');
+  assert.equal(await page.textContent('#stem'),first);
+  assert.equal(await page.textContent('#count'),'1 / 2');
+  assert.equal(sent.length,1);
+  await page.click('[data-mode="wrong"]');
+  await page.click('[data-mode="all"]');
+  await page.waitForSelector('#workspace:not([inert])');
+  assert(await page.isVisible('#feedback'));
+  assert.equal(await page.textContent('#count'),'1 / 2');
+  await page.click('#next');
+  // A failed send must retain both the event ID and the original elapsed time.
+  await page.route(endpoint, route => route.abort(), {times:1});
+  await page.click('.choice:nth-child(2)');
+  await page.waitForSelector('#retry');
+  await page.reload();
+  await page.click('#resumeRound');
+  await page.waitForSelector('#workspace:not([inert])');
+  assert.equal(await page.textContent('#position'),'第 2 题');
+  assert.equal(await page.textContent('#retry'),'重试提交 B');
+  await page.click('#retry');
+  await page.waitForSelector('#feedback');
+  assert.deepEqual(sent[2],sent[1]);
+  await page.click('#next');
+  await page.waitForSelector('#catalog:not([inert])');
+  assert(await page.isHidden('#resumePanel'));
+}
+
 (async () => {
   const browser = await chromium.launch({channel:'msedge', headless:true});
   const errors = [];
@@ -108,6 +158,7 @@ const base = 'http://127.0.0.1:8037';
     assert.deepEqual(await results[0].json(),await results[1].json());
     assert.equal((await send({...data,choice:'D'})).status(),409);
     assert.equal((await send({...data,choice:'E'})).status(),400);
+    await checkRoundRecovery(b);
     await a.click('#logout');
     await a.waitForSelector('#auth');
     assert.deepEqual(errors,[]);
