@@ -25,8 +25,6 @@ import java.util.*;
 @RestController
 @RequestMapping("/api/exam")
 public class TrainingController {
-    private static final int MAX_RANDOM_QUESTIONS = 200;
-    private static final int CHOICE_BATCH_SIZE = 20;
     private final JdbcTemplate db;
     private final NamedParameterJdbcTemplate named;
     private final ObjectMapper mapper;
@@ -61,7 +59,7 @@ public class TrainingController {
 
     @PostMapping("/random")
     public Map<String,Object> random(@RequestAttribute("user") User user, @RequestBody Draw draw) {
-        if (!valid(draw.regions()) || !valid(draw.categories()) || draw.limit()<0 || draw.limit()>MAX_RANDOM_QUESTIONS ||
+        if (!valid(draw.regions()) || !valid(draw.categories()) || draw.limit()<0 || draw.limit()>ChoiceRoundController.MAX_QUESTIONS ||
             !("essay".equals(draw.subject()) || "choice".equals(draw.subject()))) throw bad();
         boolean essay = "essay".equals(draw.subject());
         var args = Map.of("uid",user.getId(),"regions",draw.regions(),"types",draw.categories(),"size",draw.limit());
@@ -106,31 +104,6 @@ public class TrainingController {
             LEFT JOIN fluxexam_favorites f ON f.question_id=x.id AND f.user_id=:uid ORDER BY x.rank
             """),args);
         return Map.of("rows",rows);
-    }
-
-    public record ChoiceRef(long id, long paper_id) {}
-    public record RandomBatch(List<ChoiceRef> questions) {}
-
-    @PostMapping("/random/batch")
-    public List<Map<String,Object>> randomBatch(@RequestAttribute("user") User user,
-                                               @RequestBody RandomBatch batch) throws JsonProcessingException {
-        var refs = batch.questions();
-        if (refs==null || refs.isEmpty() || refs.size()>CHOICE_BATCH_SIZE ||
-            refs.stream().anyMatch(r -> r==null || r.id()<=0 || r.paper_id()<=0) ||
-            refs.stream().map(ChoiceRef::id).distinct().count()!=refs.size()) throw bad();
-        var rows = named.queryForList("""
-            SELECT q.id,p.id AS paper_id,q.stem,q.knowledge_point,q.options->>0 AS a,q.options->>1 AS b,
-                q.options->>2 AS c,q.options->>3 AS d,m.content AS material
-            FROM jsonb_to_recordset(CAST(:refs AS jsonb)) AS r(id bigint,paper_id bigint)
-            JOIN fluxexam_papers p ON p.id=r.paper_id
-            JOIN fluxexam_sources s ON s.id=p.source_id
-            JOIN fluxexam_paper_questions pq ON pq.paper_id=p.id AND pq.question_id=r.id
-            JOIN fluxexam_questions q ON q.id=pq.question_id
-            LEFT JOIN fluxexam_materials m ON m.id=q.material_id
-            WHERE p.published AND (s.owner_id IS NULL OR s.owner_id=:uid)
-            """,Map.of("uid",user.getId(),"refs",mapper.writeValueAsString(refs)));
-        if (rows.size()!=refs.size()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        return rows;
     }
 
     @GetMapping("/essays")

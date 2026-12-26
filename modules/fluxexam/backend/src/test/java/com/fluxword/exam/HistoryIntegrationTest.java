@@ -1,5 +1,6 @@
 package com.fluxword.exam;
 
+import com.fluxword.entity.User;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -9,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -19,6 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class HistoryIntegrationTest {
     @Autowired JdbcTemplate db;
     @Autowired HistoryRepository history;
+    @Autowired ChoiceRoundController rounds;
 
     private static final LocalDate DAY = LocalDate.of(2026, 12, 1);
 
@@ -83,5 +86,41 @@ class HistoryIntegrationTest {
         assertThat(next.retry()).isEmpty();
         answer(uid, paper, 1, 86400, false);
         assertThat(history.page(uid, false, DAY, 0).retry().getFirst()).containsEntry("source_position", 2);
+    }
+
+    @Test void resumeRequiresTheExactAccountPaperQuestionAndEvent() throws Exception {
+        var owner = new User();
+        owner.setId(account());
+        long paper = paper(owner.getId(), 2);
+        answer(owner.getId(), paper, 1, 0, false);
+        UUID event = db.queryForObject("SELECT event_id FROM fluxexam_attempts WHERE user_id=?",
+                UUID.class, owner.getId());
+        answer(owner.getId(), paper, 1, 1, true);
+        var ids = db.queryForList("SELECT question_id FROM fluxexam_paper_questions WHERE paper_id=? ORDER BY position",
+                Long.class, paper);
+        var first = new ChoiceRoundController.ChoiceRef(ids.getFirst(), paper, event);
+        var second = new ChoiceRoundController.ChoiceRef(ids.getLast(), paper, event);
+        var round = new ChoiceRoundController.Round(List.of(first, second));
+        var restored = rounds.resume(owner, round);
+        assertThat(restored).hasSize(2);
+        var answered = restored.stream().filter(row -> row.id() == first.id()).findFirst().orElseThrow();
+        assertThat(answered.last_correct()).isTrue();
+        assertThat(answered.result()).isEqualTo(new ChoiceRoundController.Feedback(event, "A", 3000, false, "B", "2"));
+        assertThat(restored).filteredOn(row -> row.id() == second.id()).allMatch(row -> row.result() == null);
+        var unknown = new ChoiceRoundController.ChoiceRef(first.id(), paper, UUID.randomUUID());
+        assertThat(rounds.resume(owner, new ChoiceRoundController.Round(List.of(unknown))).getFirst().result()).isNull();
+        var other = new User();
+        other.setId(account());
+        assertThat(rounds.resume(other, round)).isEmpty();
+        long edition = paper(other.getId(), 2);
+        db.update("""
+            UPDATE fluxexam_sources SET owner_id=NULL,permission_note='测试'
+            WHERE id IN (SELECT source_id FROM fluxexam_papers WHERE id IN (?,?))
+            """, paper, edition);
+        assertThat(rounds.resume(other, round)).hasSize(2).allMatch(row -> row.result() == null);
+        var alternate = new ChoiceRoundController.ChoiceRef(first.id(), edition, event);
+        assertThat(rounds.resume(owner, new ChoiceRoundController.Round(List.of(alternate))).getFirst().result()).isNull();
+        db.update("UPDATE fluxexam_papers SET published=false WHERE id=?", paper);
+        assertThat(rounds.resume(owner, round)).isEmpty();
     }
 }
