@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="./study-plan.css">
   <script src="./app.js" defer></script>
   <script src="./training.js" defer></script>
+  <script src="./history.js" defer></script>
   <script src="./study-plan.js" defer></script>
 </head>
 <body>
@@ -142,7 +143,7 @@
       </div>
     </section>
     <section id="workspace" hidden>
-      <button id="back"><svg><use href="icons.svg#arrow-left"/></svg>返回题库</button>
+      <button id="back"><svg><use href="icons.svg#arrow-left"/></svg><span id="backLabel">返回题库</span></button>
       <div class="paper-head">
         <div>
           <p class="kicker" id="origin"></p>
@@ -253,7 +254,11 @@
           <button id="allDays">全部日期</button>
         </div>
       </div>
-      <div id="historyStats"></div>
+      <div class="history-summary">
+        <div id="historyStats" role="status"></div>
+        <button class="primary" id="retryMistakes" hidden></button>
+        <button id="reloadHistory" hidden>重新加载记录</button>
+      </div>
       <div id="historyList"></div>
       <button id="moreHistory">更多记录</button>
     </section>

@@ -313,6 +313,9 @@ function openPractice(scope, pages = [0], paging = false) {
         if (course !== "choice") scope.sourcePapers = await api("exam/papers");
       }
       rows = await api(`exam/adaptive?${plan}`);
+    } else if (scope.fromHistory) {
+      rows = await records();
+      if (!rows.length) return message("这段时间的错题已全部订正。");
     } else if (!scope.random) {
       rows = await api(paper ? `exam/papers/${paper.id}` : `exam/practice?${params}`);
     }
@@ -321,16 +324,18 @@ function openPractice(scope, pages = [0], paging = false) {
       return message(scope.daily ? "今天已练完所有可用的行测题。" : "当前范围已没有可练习的题目。");
     }
     const round = rows.map((q,i) => paper ? {...q,paper_id:paper.id} : {...q,position:i+1});
-    if (scope.adaptive) {
+    const freshRound = scope.adaptive || scope.fromHistory;
+    if (freshRound) {
       for (const q of round) q.last_correct = null;
     }
-    if (scope.random || scope.adaptive) await loadRandomBatch(round,round[0]);
+    if (scope.random || freshRound) await loadRandomBatch(round,round[0]);
+    if (returning) return;
     if (!paging) {
-      homeScroll = window.scrollY;
+      if (!scope.fromHistory) homeScroll = window.scrollY;
       history.pushState({practice:true},"",location.pathname);
     }
     pause();
-    selection = scope;
+    selection = {...scope, freshRound};
     cursors = pages;
     $("batches").hidden = paper || (!rows.at(-1).has_more && pages.length===1);
     $("earlier").disabled = pages.length===1;
@@ -347,12 +352,18 @@ function openPractice(scope, pages = [0], paging = false) {
       const region = scope.daily ? "全国" : province || "全国";
       $("origin").textContent = `${region} / 本轮 ${rows.length} 题`;
     }
+    if (scope.fromHistory) {
+      $("title").textContent = "行测错题重练";
+      $("origin").textContent = `${$("historyDay").value || "全部日期"} / 本轮 ${rows.length} 题`;
+    }
+    $("backLabel").textContent = scope.fromHistory ? "返回答题记录" : "返回题库";
+    $("historyPage").hidden = true;
     $("again").hidden = !scope.random;
     $("catalog").hidden = true;
     $("workspace").hidden = false;
     $("category").hidden = new Set(rows.map(q=>q.category)).size < 2;
     document.querySelector("#workspace nav").hidden = review !== "all";
-    document.querySelector("#workspace .toolbar").hidden = scope.adaptive || (review !== "all" && $("category").hidden);
+    document.querySelector("#workspace .toolbar").hidden = freshRound || (review !== "all" && $("category").hidden);
     await setupPractice(review);
     window.scrollTo(0,0);
   });
@@ -368,11 +379,17 @@ async function setupPractice(review) {
 
 function returnHome() {
   if (busy) { returning=true; return; }
+  const toRecords = !$("workspace").hidden && selection.fromHistory && history.state?.records;
   pause();
   imageVersion++;
   queue = [];
   questions = [];
   $("workspace").hidden = true;
+  if (toRecords) {
+    $("historyPage").hidden = false;
+    window.scrollTo(0, 0);
+    return run(() => records());
+  }
   $("historyPage").hidden = true;
   $("writing").hidden = true;
   $("catalog").hidden = false;
@@ -435,10 +452,11 @@ function stats() {
   $("progress").max = queue.length || 1;
   $("progress").value = done.length;
   $("rate").textContent = done.length ? `${Math.round(100 * right / done.length)}%` : "未答";
-  $("planResult").hidden = !selection.adaptive || !done.length || done.length !== queue.length;
+  $("planResult").hidden = !selection.freshRound || !done.length || done.length !== queue.length;
   if (!$("planResult").hidden) {
     const seconds = Math.round(done.reduce((sum, q) => sum + q.spent, 0) / 1000);
-    $("planResult").textContent = `本轮完成 · 答对 ${right} / ${done.length} 题，用时 ${seconds} 秒。返回题库查看更新后的训练建议。`;
+    const hint = selection.fromHistory ? "返回记录查看订正情况。" : "返回题库查看更新后的训练建议。";
+    $("planResult").textContent = `本轮完成 · 答对 ${right} / ${done.length} 题，用时 ${seconds} 秒。${hint}`;
   }
   $("grid").replaceChildren(...queue.map((q, i) => {
     const button = document.createElement("button");
@@ -603,7 +621,8 @@ function renderQuestion(n, scroll = false) {
   $("material").hidden = !q.material;
   rich($("material"),q.material,q,pending);
   rich($("stem"),q.stem,q,pending);
-  const source = q.source_position && (selection.sourcePapers || papers).find(p=>p.id===q.paper_id);
+  const source = selection.fromHistory ? {kind:q.kind, title:q.paper_title}
+    : q.source_position && (selection.sourcePapers || papers).find(p=>p.id===q.paper_id);
   $("source").textContent = source ? `${kinds[source.kind]} · ${source.title} · 第 ${q.source_position} 题` : "";
   $("options").replaceChildren(...letters.map(letter => {
     const button = document.createElement("button");
@@ -647,8 +666,8 @@ function renderQuestion(n, scroll = false) {
     start(q);
   }
   $("prev").disabled = n === 0;
-  const unfinished = selection.adaptive && queue.some(item => item !== q && !item.result);
-  const lastAction = unfinished ? "继续未答题" : "返回题库首页";
+  const unfinished = selection.freshRound && queue.some(item => item !== q && !item.result);
+  const lastAction = unfinished ? "继续未答题" : selection.fromHistory ? "返回记录" : "返回题库首页";
   $("next").replaceChildren(n + 1 < queue.length ? "下一题" : lastAction, icon("chevron-right"));
   if (scroll) $("question").scrollIntoView({block:"start"});
 }
@@ -686,7 +705,7 @@ $("star").onclick = () => run(async () => {
 $("prev").onclick = () => show(index-1, true);
 $("next").onclick = () => {
   if (index+1 < queue.length) return show(index+1,true);
-  if (selection.adaptive) {
+  if (selection.freshRound) {
     const remaining = queue.findIndex((item,i) => i !== index && !item.result);
     if (remaining >= 0) return show(remaining,true);
   }
@@ -696,7 +715,7 @@ $("retry").onclick = () => {
   const q = queue[index];
   if (q.pending) return answer(q, q.pending.choice);
   q.result = null;
-  if (selection.adaptive) q.last_correct = null;
+  if (selection.freshRound) q.last_correct = null;
   q.spent = 0;
   show(index, true);
 };
