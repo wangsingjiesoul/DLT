@@ -1,10 +1,12 @@
 {
   "modules/fluxexam/backend/src/main/java/com/fluxword/exam/ExamErrorHandler.java": "95375a17c5c9924e3d8708ec0f91a2bc7458eda82547fe714d1523b6ad8c1883",
   "modules/fluxexam/backend/src/main/java/com/fluxword/exam/FluxExamController.java": "f3b20d08b1159cd3d77363a7e7b3ab2ac7559c1ace00ed176bdbb861e4f3a7e9",
+  "modules/fluxexam/backend/src/main/java/com/fluxword/exam/HistoryRepository.java": "f252eed292fe97650e47ec615db6b7d69a7ded07cad09968d979d2c0e8c85765",
   "modules/fluxexam/backend/src/main/java/com/fluxword/exam/PracticeRepository.java": "e73539303dc9f397ddfd437c8185bf563fbb9de5dd793fcf1baecb337feb5192",
   "modules/fluxexam/backend/src/main/java/com/fluxword/exam/StudyPlanController.java": "70dc01a5e204549787b877289d4e8c966742aeaea8e6a61cc18f22dc7149f1dd",
   "modules/fluxexam/backend/src/main/java/com/fluxword/exam/StudyPlanService.java": "4884ffe910dea62d624fcd1dc83ecff36dd846726ef2d41154e0dc3085c4dc32",
-  "modules/fluxexam/backend/src/main/java/com/fluxword/exam/TrainingController.java": "557a1d2ca36648a743776756d1569bfb274c5883d774aa9aefd40ccd3eed6a17",
+  "modules/fluxexam/backend/src/main/java/com/fluxword/exam/TrainingController.java": "d9777b81419f48eb95a7e458b49083b720d65cc761794cfe2374ed6ff4c6107a",
+  "modules/fluxexam/backend/src/test/java/com/fluxword/exam/HistoryIntegrationTest.java": "0e7d299bc1388be5fd9b1236bae1550f8609e3d7c031b4f37f6fc0d137dba83c",
   "modules/fluxexam/backend/src/test/java/com/fluxword/exam/StudyPlanIntegrationTest.java": "2296e29a00c2350cbd4e2ff4306514042ef7997e2f2b756f6afbe87761bfac52",
   "modules/fluxword/backend/src/main/java/com/fluxword/Application.java": "7f4bad4fa9391424d31bcffb653c82fd627118cc59db1863caf83385cbe455a7",
   "modules/fluxword/backend/src/main/java/com/fluxword/config/SecurityConfig.java": "53c6a24d69961e58275e8c6c2d8dcd898e510cfd9970132b48e9399a0a0d074b",

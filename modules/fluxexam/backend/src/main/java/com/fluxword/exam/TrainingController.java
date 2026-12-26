@@ -12,7 +12,6 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
-import java.time.ZoneId;
 import org.springframework.beans.factory.annotation.Value;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -31,12 +30,14 @@ public class TrainingController {
     private final JdbcTemplate db;
     private final NamedParameterJdbcTemplate named;
     private final ObjectMapper mapper;
+    private final HistoryRepository history;
     @Value("${FLUXEXAM_REVIEW_ENDPOINT:}") private String endpoint;
     @Value("${FLUXEXAM_REVIEW_KEY:}") private String key;
     @Value("${FLUXEXAM_REVIEW_MODEL:}") private String model;
     private final Map<Long,Long> lastReview = new ConcurrentHashMap<>();
 
-    public TrainingController(JdbcTemplate db, ObjectMapper mapper) {
+    public TrainingController(JdbcTemplate db, ObjectMapper mapper, HistoryRepository history) {
+        this.history = history;
         this.db = db;
         this.named = new NamedParameterJdbcTemplate(db);
         this.mapper = mapper;
@@ -221,61 +222,26 @@ public class TrainingController {
         return Map.of("version",version+1,"attempt",attempt);
     }
 
-    private static final String CHOICE_HISTORY = """
-        FROM fluxexam_attempts a JOIN fluxexam_questions q ON q.id=a.question_id
-        JOIN fluxexam_papers p ON p.id=a.paper_id JOIN fluxexam_sources s ON s.id=p.source_id
-        JOIN fluxexam_paper_questions pq ON pq.paper_id=p.id AND pq.question_id=q.id
-        LEFT JOIN fluxexam_materials m ON m.id=q.material_id
-        WHERE a.user_id=? AND (s.owner_id IS NULL OR s.owner_id=a.user_id) AND p.published
-        """;
-    private static final String ESSAY_HISTORY = """
-        FROM fluxexam_essay_attempts a JOIN fluxexam_essay_questions q ON q.id=a.question_id
-        JOIN fluxexam_essay_papers p ON p.id=q.paper_id
-        WHERE a.user_id=? AND p.owner_id=a.user_id AND p.published
-        """;
+    private static boolean essaySubject(String subject) {
+        return switch (subject) {
+            case "choice" -> false;
+            case "essay" -> true;
+            default -> throw bad();
+        };
+    }
 
     @GetMapping("/history/{subject}")
-    public Map<String,Object> history(@RequestAttribute("user") User user,@PathVariable String subject,
-            @RequestParam(defaultValue="") String day,@RequestParam(defaultValue="0") long before) {
-        if (!List.of("essay","choice").contains(subject) || before<0) throw bad();
-        boolean essay=subject.equals("essay");
-        List<Object> args=new ArrayList<>();
-        args.add(user.getId());
-        String from=essay?ESSAY_HISTORY:CHOICE_HISTORY;
-        if (!day.isEmpty()) {
-            var date=LocalDate.parse(day).atStartOfDay(ZoneId.of("Asia/Shanghai"));
-            from+=" AND a.created_at>=? AND a.created_at<? ";
-            args.add(date.toOffsetDateTime());
-            args.add(date.plusDays(1).toOffsetDateTime());
-        }
-        var totals=db.queryForMap("SELECT count(*) AS total,coalesce(sum(a.elapsed_ms),0) AS duration "+from,args.toArray());
-        if (before>0) {
-            from+=" AND a.id<? ";
-            args.add(before);
-        }
-        String fields=essay?"q.position,NULL::boolean AS correct,left(q.prompt,75)":"coalesce(pq.source_no,pq.position) AS position,a.correct,left(q.stem,75)";
-        var rows=db.queryForList("""
-            SELECT a.id,a.elapsed_ms,p.title,p.province,q.category,
-                   to_char(a.created_at AT TIME ZONE 'Asia/Shanghai','YYYY-MM-DD HH24:MI:SS') AS submitted,
-            """+fields+" AS preview "+from+" ORDER BY a.id DESC LIMIT 31",args.toArray());
-        boolean more=rows.size()>30;
-        if (more) rows.removeLast();
-        return Map.of("rows",rows,"totals",totals,"more",more);
+    public HistoryRepository.Page history(@RequestAttribute("user") User user, @PathVariable String subject,
+            @RequestParam(defaultValue="") String day, @RequestParam(defaultValue="0") long before) {
+        if (before < 0) throw bad();
+        LocalDate date = day.isEmpty() ? null : LocalDate.parse(day);
+        return history.page(user.getId(), essaySubject(subject), date, before);
     }
 
     @GetMapping("/history/{subject}/{id}")
-    public Map<String,Object> detail(@RequestAttribute("user") User user,@PathVariable String subject,@PathVariable long id) {
-        String query=switch(subject) {
-            case "choice" -> """
-                SELECT q.id,p.id AS paper_id,p.title,m.content AS material,q.stem,q.options::text AS options,
-                       a.choice,q.answer,q.explanation,a.elapsed_ms
-                """+CHOICE_HISTORY;
-            case "essay" -> """
-                SELECT q.id,p.title,q.prompt,a.body,q.reference_text,a.elapsed_ms
-                """+ESSAY_HISTORY;
-            default -> throw bad();
-        };
-        var item=one(db.queryForList(query+" AND a.id=?",user.getId(),id));
+    public Map<String,Object> detail(@RequestAttribute("user") User user, @PathVariable String subject,
+                                     @PathVariable long id) {
+        var item = one(history.detail(user.getId(), essaySubject(subject), id));
         item.put("reviewEnabled",subject.equals("essay") && enabled());
         return item;
     }
