@@ -9,6 +9,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
@@ -22,6 +23,7 @@ class HistoryIntegrationTest {
     @Autowired JdbcTemplate db;
     @Autowired HistoryRepository history;
     @Autowired ChoiceRoundController rounds;
+    @Autowired PracticeRepository practice;
 
     private static final LocalDate DAY = LocalDate.of(2026, 12, 1);
 
@@ -44,10 +46,64 @@ class HistoryIntegrationTest {
 
     private void answer(long userId, long paper, int position, int seconds, boolean correct) {
         var time = DAY.atStartOfDay(ZoneId.of("Asia/Shanghai")).plusSeconds(seconds);
+        answerAt(userId, paper, position, time.toOffsetDateTime(), correct);
+    }
+
+    private void answerAt(long userId, long paper, int position, OffsetDateTime time, boolean correct) {
         db.update("""
             INSERT INTO fluxexam_attempts(user_id,event_id,paper_id,question_id,choice,correct,elapsed_ms,created_at)
             SELECT ?,?,paper_id,question_id,?,?,3000,? FROM fluxexam_paper_questions WHERE paper_id=? AND position=?
-            """, userId, UUID.randomUUID(), correct ? "B" : "A", correct, time.toOffsetDateTime(), paper, position);
+            """, userId, UUID.randomUUID(), correct ? "B" : "A", correct, time, paper, position);
+    }
+
+    @Test void correctionsNeedAnotherCorrectDayAndRestartAfterAMistake() {
+        long uid = account();
+        long paper = paper(uid, 4);
+        var midnight = db.queryForObject("SELECT date_trunc('day',now(),'Asia/Shanghai')", OffsetDateTime.class);
+        answerAt(uid, paper, 1, midnight.minusSeconds(5), false);
+        answerAt(uid, paper, 1, midnight.minusSeconds(2), true);
+        answerAt(uid, paper, 1, midnight.minusSeconds(1), true);
+        answerAt(uid, paper, 2, midnight.minusDays(2), false);
+        answerAt(uid, paper, 2, midnight, true);
+        answerAt(uid, paper, 3, midnight.minusDays(3), false);
+        answerAt(uid, paper, 3, midnight.minusDays(2), true);
+        answerAt(uid, paper, 3, midnight.minusDays(1), true);
+        answerAt(uid, paper, 4, midnight.minusDays(1), true);
+        assertThat(practice.catalog(uid, "河南").getFirst()).containsEntry("due", 1L)
+                .containsEntry("tomorrow", 1L).containsEntry("wrong", 0L);
+        assertThat(practice.consolidation(uid, "")).singleElement().satisfies(row ->
+                assertThat(row).containsEntry("source_position", 1).containsEntry("reason", "consolidate")
+                        .doesNotContainKeys("answer", "choice", "explanation", "stem"));
+        assertThat(practice.consolidation(uid, "国考")).isEmpty();
+        assertThat(practice.consolidation(account(), "")).isEmpty();
+        assertThat(practice.adaptive(uid, "", 1, true).getFirst()).containsEntry("reason", "consolidate");
+        answerAt(uid, paper, 1, midnight, false);
+        assertThat(practice.consolidation(uid, "")).isEmpty();
+        assertThat(practice.catalog(uid, "").getFirst()).containsEntry("wrong", 1L);
+        answerAt(uid, paper, 1, midnight, true);
+        assertThat(practice.catalog(uid, "").getFirst()).containsEntry("tomorrow", 2L);
+    }
+
+    @Test void consolidationUsesOldestCorrectionsOncePerVisibleQuestion() {
+        long uid = account();
+        long first = paper(uid, 21);
+        long second = paper(account(), 21);
+        db.update("UPDATE fluxexam_sources SET owner_id=NULL,permission_note='测试' " +
+                "WHERE id=(SELECT source_id FROM fluxexam_papers WHERE id=?)", second);
+        var yesterday = OffsetDateTime.now().minusDays(1);
+        for (int i = 1; i <= 21; i++) {
+            answerAt(uid, first, i, yesterday.minusDays(1), false);
+            answerAt(uid, first, i, yesterday.minusMinutes(i), true);
+        }
+        assertThat(practice.catalog(uid, "").getFirst()).containsEntry("due", 21L);
+        var batch = practice.consolidation(uid, "");
+        assertThat(batch).hasSize(20);
+        assertThat(batch.getFirst()).containsEntry("source_position", 21);
+        assertThat(batch.getLast()).containsEntry("source_position", 2);
+        db.update("UPDATE fluxexam_papers SET published=false WHERE id=?", first);
+        assertThat(practice.consolidation(uid, "")).hasSize(20).allMatch(row -> row.get("paper_id").equals(second));
+        db.update("UPDATE fluxexam_papers SET published=false WHERE id=?", second);
+        assertThat(practice.consolidation(uid, "")).isEmpty();
     }
 
     @Test void retriesUseBeijingDatesAndRespectCorrectionsAndVisibility() {

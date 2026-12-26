@@ -44,6 +44,12 @@ public class FluxExamController {
         return practice.catalog(user.getId(), province);
     }
 
+    @GetMapping("/consolidation")
+    public List<Map<String,Object>> consolidation(@RequestAttribute("user") User user,
+            @RequestParam(defaultValue="") String province) {
+        return practice.consolidation(user.getId(), province);
+    }
+
     @GetMapping("/adaptive")
     public List<Map<String,Object>> adaptive(@RequestAttribute("user") User user,
             @RequestParam(defaultValue="") String province, @RequestParam(defaultValue="10") int limit,

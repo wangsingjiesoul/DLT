@@ -31,9 +31,11 @@ public class PracticeRepository {
         """ + VISIBLE + """
             AND (?='' OR p.province=?)
             ORDER BY q.id,p.exam_year DESC,p.id
+        ), attempts AS NOT MATERIALIZED (
+            SELECT id,question_id,correct,elapsed_ms,created_at FROM fluxexam_attempts WHERE user_id=?
         ), latest AS (
             SELECT DISTINCT ON (question_id) question_id,correct,elapsed_ms,created_at
-            FROM fluxexam_attempts WHERE user_id=? ORDER BY question_id,id DESC
+            FROM attempts ORDER BY question_id,id DESC
         ), practice AS (
             SELECT v.*,g.correct AS last_correct,g.elapsed_ms,g.created_at,f.user_id IS NOT NULL AS favorite
             FROM visible v
@@ -52,14 +54,36 @@ public class PracticeRepository {
             """, userId, "", "", userId, userId);
     }
 
-    private static final String PROFILE = """
+    // Each new mistake resets the cycle. Repeating the correction on the same
+    // Beijing date does not count as a successful later review.
+    private static final String CORRECTIONS = """
+        , mistakes AS (
+            SELECT question_id,max(id) AS last_miss FROM attempts WHERE NOT correct GROUP BY question_id
+        ), corrections AS (
+            SELECT a.question_id, min(a.created_at) AS corrected_at
+            FROM mistakes m JOIN attempts a USING (question_id)
+            WHERE a.id>m.last_miss
+            GROUP BY a.question_id
+            HAVING (min(a.created_at) AT TIME ZONE 'Asia/Shanghai')::date =
+                   (max(a.created_at) AT TIME ZONE 'Asia/Shanghai')::date
+        ), training AS (
+            SELECT v.*, c.corrected_at,
+                   (c.corrected_at AT TIME ZONE 'Asia/Shanghai')::date <
+                   (now() AT TIME ZONE 'Asia/Shanghai')::date AS due
+            FROM practice v LEFT JOIN corrections c ON c.question_id=v.id
+        )
+        """;
+
+    private static final String PROFILE = CORRECTIONS + """
         , profile AS (
             SELECT category,knowledge_point,count(*) AS total,count(last_correct) AS done,
                    count(*) FILTER (WHERE last_correct=false) AS wrong,
+                   count(*) FILTER (WHERE due) AS due,
+                   count(*) FILTER (WHERE NOT due) AS tomorrow,
                    count(*) FILTER (WHERE favorite) AS saved,
                    count(*) FILTER (WHERE last_correct AND elapsed_ms>90000) AS slow,
                    round(avg(elapsed_ms)/1000,1) AS seconds
-            FROM practice GROUP BY category,knowledge_point
+            FROM training GROUP BY category,knowledge_point
         )
         """;
 
@@ -69,18 +93,26 @@ public class PracticeRepository {
             """, userId, province, province, userId, userId);
     }
 
+    List<Map<String,Object>> consolidation(long userId, String province) {
+        return db.queryForList(CATALOG + CORRECTIONS + """
+            SELECT id,paper_id,category,source_position,favorite,'consolidate' AS reason
+            FROM training WHERE due ORDER BY corrected_at,id LIMIT 20
+            """, userId, province, province, userId, userId);
+    }
+
     List<Map<String,Object>> adaptive(long userId, String province, int limit, boolean daily) {
-        // Interleave errors, related new questions, slow answers and exploration.
+        // Interleave errors, due corrections, related new questions, slow answers and exploration.
         // A sparse bucket gives up its slots to the other buckets.
         return db.queryForList(CATALOG + PROFILE + """
             , candidates AS (
                 SELECT v.*, (2.0*p.wrong+p.slow)/(p.done+2) AS priority,
                        CASE WHEN v.last_correct=false THEN 'retry'
+                            WHEN v.due THEN 'consolidate'
                             WHEN v.last_correct IS NULL AND p.wrong+p.slow>0 THEN 'related'
                             WHEN v.elapsed_ms>90000 THEN 'speed'
                             WHEN v.last_correct IS NULL THEN 'new'
                             ELSE 'review' END AS reason
-                FROM practice v JOIN profile p USING (category,knowledge_point)
+                FROM training v JOIN profile p USING (category,knowledge_point)
                 WHERE NOT ? OR v.created_at IS NULL
                    OR (v.created_at AT TIME ZONE 'Asia/Shanghai')::date < (now() AT TIME ZONE 'Asia/Shanghai')::date
             ), spread AS (
@@ -96,10 +128,11 @@ public class PracticeRepository {
             )
             SELECT id,paper_id,category,source_position,favorite,last_correct,reason
             FROM ranked
-            ORDER BY CASE reason WHEN 'retry' THEN 3*(slot-1)
-                                 WHEN 'related' THEN 3*(slot-1)+1
-                                 WHEN 'speed' THEN 6*(slot-1)+2
-                                 WHEN 'new' THEN 6*(slot-1)+5
+            ORDER BY CASE reason WHEN 'retry' THEN 6*(slot-1)
+                                 WHEN 'consolidate' THEN 12*(slot-1)+1
+                                 WHEN 'related' THEN 6*(slot-1)+2
+                                 WHEN 'speed' THEN 12*(slot-1)+4
+                                 WHEN 'new' THEN 12*(slot-1)+10
                                  ELSE 1000+slot END
             LIMIT ?
             """, userId, province, province, userId, userId, daily, limit);
