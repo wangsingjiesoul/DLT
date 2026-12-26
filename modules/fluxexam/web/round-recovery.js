@@ -5,7 +5,10 @@ const roundRecovery = (() => {
   const panel = $("resumePanel");
   const list = $("roundList");
   const warning = $("roundWarning");
-  const labels = {random:"随机刷题", adaptive:"自适应训练", daily:"每日行测", consolidation:"隔日巩固"};
+  const labels = {
+    random:"随机刷题", adaptive:"自适应训练", daily:"每日行测",
+    consolidation:"隔日巩固", correction:"本轮错题订正"
+  };
   const eventPattern = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
   const isId = value => Number.isSafeInteger(value) && value > 0;
   const isList = value => Array.isArray(value) && value.every(item => typeof item === "string");

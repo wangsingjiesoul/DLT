@@ -54,6 +54,53 @@ async function checkRoundRecovery(page) {
   assert(await page.isHidden('#resumePanel'));
 }
 
+async function checkCorrection(page) {
+  await page.click('#back');
+  await page.waitForSelector('#catalog:not([inert])');
+  await page.click('#draw');
+  await page.fill('#amount','3');
+  await page.click('#startDraw');
+  await page.waitForSelector('#workspace:not([inert])');
+  const mistakes = [];
+  for (const correct of [false, true, false]) {
+    assert(await page.isHidden('#planResult'));
+    await page.keyboard.press('a');
+    await page.waitForSelector('#feedback');
+    const answer = await page.textContent('.choice.right b');
+    // Random questions have different keys. Use the displayed feedback to set the final score.
+    if ((answer === 'A') !== correct) {
+      await page.click('#retry');
+      await page.keyboard.press(correct ? answer : 'B');
+      await page.waitForSelector('#feedback');
+    }
+    if (!correct) mistakes.push({stem:await page.textContent('#stem'), answer});
+    if (mistakes.length < 2) await page.click('#next');
+  }
+  assert.match(await page.textContent('#roundScore'),/答对 1 \/ 3 题/);
+  assert.equal(await page.textContent('#correctRound'),'重练本轮错题 · 2 题');
+  await page.click('#correctRound');
+  await page.waitForSelector('#workspace:not([inert])');
+  assert.equal(await page.textContent('#count'),'0 / 2');
+  assert.equal(await page.textContent('#stem'),mistakes[0].stem);
+  assert(await page.isHidden('#feedback'));
+  await page.keyboard.press(mistakes[0].answer);
+  await page.waitForSelector('#feedback:not(.miss)');
+  await page.click('#next');
+  await page.reload();
+  await page.click('#resumeRound');
+  await page.waitForSelector('#workspace:not([inert])');
+  assert.equal(await page.textContent('#title'),'本轮错题订正');
+  assert.equal(await page.textContent('#stem'),mistakes[1].stem);
+  assert.equal(await page.textContent('#count'),'1 / 2');
+  await page.keyboard.press(mistakes[1].answer);
+  await page.waitForSelector('#planResult');
+  assert.match(await page.textContent('#roundScore'),/本轮全对/);
+  assert(await page.isHidden('#correctRound'));
+  await page.click('#back');
+  await page.waitForSelector('#catalog:not([inert])');
+  assert(await page.isHidden('#resumePanel'));
+}
+
 async function checkDailyPractice(page) {
   await page.click('#editPlan');
   await page.fill('#choiceGoal','7');
@@ -244,6 +291,7 @@ async function checkDailyPractice(page) {
     assert.equal((await send({...data,choice:'E'})).status(),400);
     await checkRoundRecovery(b);
     await checkDailyPractice(b);
+    await checkCorrection(a);
     await a.click('#logout');
     await a.waitForSelector('#auth');
     assert.deepEqual(errors,[]);

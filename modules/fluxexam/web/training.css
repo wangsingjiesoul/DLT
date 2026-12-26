@@ -43,7 +43,14 @@ button.focus-point:hover:not(:disabled){background:#ffffffb0}
 .focus-point strong{color:var(--ink)}
 .focus-point small,.focus-point span{font-size:13px;color:#3e6058}
 #planReason{margin-top:10px;color:#884820}
-#planResult{padding:12px;background:var(--mint);margin-top:12px}
+#planResult{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  padding:14px 18px;background:var(--mint);margin-top:16px;border-radius:8px;
+  font-variant-numeric:tabular-nums;
+}
+#roundScore{font-size:16px;color:var(--ink)}
+#roundTime span{display:block}
+#correctRound{padding:0 14px}
 @media(max-width:800px){
   #adaptive{display:flex;flex-direction:column;align-items:stretch;padding:16px}
   .plan-actions{margin-top:14px}
@@ -153,6 +160,7 @@ button.focus-point:hover:not(:disabled){background:#ffffffb0}
   .record svg{display:none}
 }
 @media(max-width:510px){
+  #correctRound{width:100%}
   .course-bar nav button svg{display:none}
   .course-actions{gap:0}
   .course-actions button,#draw{font-size:13px;padding:0 6px}

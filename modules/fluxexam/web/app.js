@@ -258,14 +258,14 @@ async function loadRandomBatch(round, question) {
   for (const q of missing) Object.assign(q,byId.get(q.id));
 }
 
-function openPractice(scope, pages = [0], paging = false) {
+function openPractice(scope, pages = [0], reuseEntry = false) {
   const {paper,category="",point="",review="all"} = scope;
   run(async () => {
     const params = new URLSearchParams({province,category,point,mode:review,after:pages.at(-1)});
     let rows = scope.rows;
     let restored;
     const daily = scope.training === "daily";
-    if (daily && course !== "choice") scope.sourcePapers = await api("exam/papers");
+    if (scope.training && course !== "choice") scope.sourcePapers = await api("exam/papers");
     if (scope.checkpoint) {
       restored = await roundRecovery.restore(scope.checkpoint, scope.remaining);
       if (!restored) scope.checkpoint = null;
@@ -281,7 +281,12 @@ function openPractice(scope, pages = [0], paging = false) {
       rows = await api(paper ? `exam/papers/${paper.id}` : `exam/practice?${params}`);
     }
     if (!rows.length) {
-      if (!paging) await loadCatalog(province);
+      if (scope.training === "correction") {
+        $("correctRound").hidden = true;
+        $("roundTime").append(element("span", "本轮错题已订正或已不可用。"));
+        return;
+      }
+      if (!reuseEntry) await loadCatalog(province);
       if (scope.training === "consolidation") return message("当前地区的隔日巩固已完成。");
       return message(daily ? "今天已练完所有可用的行测题。" : "当前范围已没有可练习的题目。");
     }
@@ -295,7 +300,7 @@ function openPractice(scope, pages = [0], paging = false) {
       await loadRandomBatch(round, first);
     }
     if (returning) return;
-    if (!paging) {
+    if (!reuseEntry) {
       if (!scope.fromHistory) homeScroll = window.scrollY;
       history.pushState({practice:true},"",location.pathname);
     }
@@ -316,7 +321,7 @@ function openPractice(scope, pages = [0], paging = false) {
     if (scope.random) $("origin").textContent = drawLabel(scope.random,rows.length);
     if (scope.training) choiceTraining.heading(selection, rows.length);
     if (scope.fromHistory) {
-      $("title").textContent = "行测错题重练";
+      if (!scope.training) $("title").textContent = "行测错题重练";
       const focus = historyTopic ? `${historyTopic.category} · ${historyTopic.point}` : "";
       $("origin").textContent = [historyPeriod.label, focus, `本轮 ${rows.length} 题`].filter(Boolean).join(" / ");
     }
@@ -329,7 +334,9 @@ function openPractice(scope, pages = [0], paging = false) {
     document.querySelector("#workspace nav").hidden = review !== "all";
     document.querySelector("#workspace .toolbar").hidden = freshRound || (review !== "all" && $("category").hidden);
     await setupPractice(review, restored?.target);
-    if (restored?.skipped) message("已按今日作答记录和剩余目标调整本轮题目。");
+    if (scope.mistakes && rows.length < scope.mistakes.length) {
+      message(`已跳过 ${scope.mistakes.length - rows.length} 道已订正或不可用的题目。`);
+    } else if (restored?.skipped) message("已按今日作答记录和剩余目标调整本轮题目。");
     else if (restored?.missing) message(`已跳过 ${restored.missing} 道不可用的题目。`);
     window.scrollTo(0,0);
   });
@@ -422,12 +429,8 @@ function stats() {
   $("progress").max = queue.length || 1;
   $("progress").value = done.length;
   $("rate").textContent = done.length ? `${Math.round(100 * right / done.length)}%` : "未答";
-  $("planResult").hidden = !selection.freshRound || !done.length || done.length !== queue.length;
-  if (!$("planResult").hidden) {
-    const seconds = Math.round(done.reduce((sum, q) => sum + q.spent, 0) / 1000);
-    const hint = selection.fromHistory ? "返回记录查看订正情况。" : "返回题库查看更新后的训练建议。";
-    $("planResult").textContent = `本轮完成 · 答对 ${right} / ${done.length} 题，用时 ${seconds} 秒。${hint}`;
-  }
+  const wholeRound = selection.freshRound || (selection.random && mode === "all" && !activeCategory);
+  choiceTraining.showResult(wholeRound ? queue : [], selection);
   $("grid").replaceChildren(...queue.map((q, i) => {
     const button = document.createElement("button");
     button.textContent = q.position;
@@ -585,15 +588,15 @@ function renderQuestion(n, scroll = false) {
   tick();
   $("position").textContent = `第 ${q.position} 题`;
   $("topic").textContent = `${q.category} · ${q.knowledge_point}`;
-  $("planReason").hidden = !selection.training;
   $("planReason").textContent = choiceTraining.reasons[q.reason] || "";
+  $("planReason").hidden = !selection.training || !$("planReason").textContent;
   $("star").setAttribute("aria-pressed", q.favorite);
   $("star").title = q.favorite ? "取消收藏" : "收藏此题";
   $("star").setAttribute("aria-label", $("star").title);
   $("material").hidden = !q.material;
   rich($("material"),q.material,q,pending);
   rich($("stem"),q.stem,q,pending);
-  const source = selection.fromHistory ? {kind:q.kind, title:q.paper_title}
+  const source = q.paper_title ? {kind:q.kind, title:q.paper_title}
     : q.source_position && (selection.sourcePapers || papers).find(p=>p.id===q.paper_id);
   $("source").textContent = source ? `${kinds[source.kind]} · ${source.title} · 第 ${q.source_position} 题` : "";
   $("options").replaceChildren(...letters.map(letter => {
@@ -658,7 +661,11 @@ function answer(q, choice) {
     } finally {
       show(index);
     }
-    $("feedback").scrollIntoView({block:"nearest"});
+    const result = $("planResult");
+    const feedback = $("feedback");
+    const fits = result.getBoundingClientRect().bottom - feedback.getBoundingClientRect().top <= innerHeight;
+    const target = !result.hidden && fits ? result : feedback;
+    target.scrollIntoView({block:"nearest"});
   });
 }
 $("star").onclick = () => run(async () => {

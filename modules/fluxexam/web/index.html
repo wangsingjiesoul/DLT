@@ -199,6 +199,13 @@
               <strong id="verdict"></strong>
               <p id="explanation"></p>
             </div>
+            <section id="planResult" aria-labelledby="roundScore" hidden>
+              <div role="status">
+                <strong id="roundScore"></strong>
+                <p id="roundTime"></p>
+              </div>
+              <button id="correctRound" class="primary" hidden></button>
+            </section>
             <div class="actions">
               <button id="prev"><svg><use href="icons.svg#chevron-left"/></svg>上一题</button>
               <button id="retry" hidden>重新作答</button>
@@ -211,7 +218,6 @@
           <div class="total"><strong>答题卡</strong><span id="count"></span></div>
           <p id="roundWarning" role="status" hidden></p>
           <progress id="progress" aria-label="答题进度"></progress>
-          <p id="planResult" role="status" hidden></p>
           <div id="grid"></div>
           <div id="batches" hidden>
             <button id="earlier" title="上一组" aria-label="上一组"><svg><use href="icons.svg#chevron-left"/></svg></button>
