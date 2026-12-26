@@ -1,6 +1,50 @@
 "use strict";
 
 let historyCursor = 0;
+let historyTopic = null;
+
+function selectHistoryTopic(topic) {
+  run(async () => {
+    historyTopic = topic;
+    await records();
+  });
+}
+
+function showHistoryTopics(topics) {
+  const panel = $("historyTopics");
+  panel.hidden = !topics.length && !historyTopic;
+  if (panel.hidden) return;
+  const picker = $("topicPicker");
+  const list = $("topicList");
+  const label = topic => `${topic.category} · ${topic.point}`;
+  picker.hidden = !!historyTopic || topics.length <= 3;
+  $("clearTopic").hidden = !historyTopic;
+  if (!picker.hidden) {
+    picker.replaceChildren(new Option(`选择考点（共 ${topics.length} 个）`, ""),
+      ...topics.map((topic, i) => new Option(`${label(topic)} · 待订正 ${topic.pending} 题`, i)));
+    picker.onchange = () => {
+      if (picker.value) selectHistoryTopic(topics[Number(picker.value)]);
+    };
+  }
+  if (historyTopic) {
+    const topic = topics.find(t => t.category === historyTopic.category && t.point === historyTopic.point);
+    $("topicsTitle").textContent = label(historyTopic);
+    list.replaceChildren(topic ? topicCounts(topic) : "当前范围内该考点已无错题。");
+    return;
+  }
+  $("topicsTitle").textContent = "错题分布";
+  list.replaceChildren(...topics.slice(0, 3).map(topic => {
+    const button = element("button", "", "topic-filter");
+    button.append(element("strong", label(topic)), icon("chevron-right"), topicCounts(topic));
+    button.onclick = () => selectHistoryTopic(topic);
+    return button;
+  }));
+}
+
+function topicCounts(topic) {
+  const state = topic.pending ? `待订正 ${topic.pending} 题` : "已全部订正";
+  return element("span", `答错 ${topic.mistakes} 次 · 涉及 ${topic.questions} 题 · ${state}`);
+}
 
 function showHistoryStats(subject, totals, retry) {
   const stats = $("historyStats");
@@ -32,7 +76,7 @@ function historyEntry(subject, row) {
   const title = element("span", "");
   const submitted = $("historyDay").value ? row.submitted.split(" ")[1] : row.submitted;
   title.append(element("strong", `${row.title} · 第 ${row.position} 题`),
-    element("small", `${submitted} · ${row.category}`));
+    element("small", [submitted, row.category, row.knowledge_point].filter(Boolean).join(" · ")));
   const state = row.correct === null ? "已提交" : row.correct ? "正确" : "错误";
   const watch = element("time", durationText(row.elapsed_ms));
   watch.title = row.elapsed_ms + " 毫秒";
@@ -50,6 +94,10 @@ function historyEntry(subject, row) {
 async function records(more = false) {
   const subject = $("historySubject").value;
   const params = new URLSearchParams({day:$("historyDay").value, before:more ? historyCursor : 0});
+  if (historyTopic) {
+    params.set("category", historyTopic.category);
+    params.set("point", historyTopic.point);
+  }
   const list = $("historyList");
   let result;
   try {
@@ -57,16 +105,18 @@ async function records(more = false) {
   } catch (error) {
     if (!more) {
       list.replaceChildren();
+      $("historyTopics").hidden = true;
       $("historyStats").textContent = "读取记录失败";
       $("retryMistakes").hidden = $("moreHistory").hidden = true;
       $("reloadHistory").hidden = false;
     }
     throw error;
   }
-  const {totals, rows, retry = []} = result;
+  const {totals, rows, retry = [], topics = []} = result;
   if (!more) {
     list.replaceChildren();
     $("reloadHistory").hidden = true;
+    showHistoryTopics(topics);
     showHistoryStats(subject, totals, retry);
   }
   list.append(...rows.map(row => historyEntry(subject, row)));
@@ -79,6 +129,7 @@ function openRecords(subject, day) {
   return run(async () => {
     $("historySubject").value = subject;
     $("historyDay").value = day;
+    historyTopic = null;
     await records();
     homeScroll = window.scrollY;
     history.pushState({practice:true, records:true}, "", location.pathname);
@@ -89,10 +140,11 @@ function openRecords(subject, day) {
 }
 
 $("records").onclick = () => openRecords(course, todayCN());
-$("historySubject").onchange = $("historyDay").onchange = $("reloadHistory").onclick = () => run(() => records());
+$("historySubject").onchange = $("historyDay").onchange = $("clearTopic").onclick = () => selectHistoryTopic(null);
+$("reloadHistory").onclick = () => run(() => records());
 $("allDays").onclick = () => {
   $("historyDay").value = "";
-  run(() => records());
+  selectHistoryTopic(null);
 };
 $("moreHistory").onclick = () => run(() => records(true));
 $("retryMistakes").onclick = () => openPractice({fromHistory:true});

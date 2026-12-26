@@ -274,6 +274,14 @@
           <button id="allDays">全部日期</button>
         </div>
       </div>
+      <section id="historyTopics" aria-labelledby="topicsTitle" hidden>
+        <div class="topic-heading">
+          <h2 id="topicsTitle">错题分布</h2>
+          <select id="topicPicker" aria-label="选择错题考点" hidden></select>
+          <button id="clearTopic" hidden>查看全部考点</button>
+        </div>
+        <div id="topicList"></div>
+      </section>
       <div class="history-summary">
         <div id="historyStats" role="status"></div>
         <button class="primary" id="retryMistakes" hidden></button>
