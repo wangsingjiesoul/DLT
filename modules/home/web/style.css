@@ -29,4 +29,16 @@ a{color:inherit;text-decoration:none}button{font:inherit}button,a{-webkit-tap-hi
 .metric strong{display:block;font:normal 22px/1.5 Georgia,"Songti SC",serif;color:var(--gold);margin-bottom:6px}
 .metric progress{display:block;width:100%;height:5px;accent-color:var(--gold);margin-top:12px}
 .corner-link .card-open{font-size:13px}
+.exam-card {position:relative}
+.exam-card .card-open::after {content:"";position:absolute;inset:0}
+.exam-card .metric a {
+  position:relative;
+  z-index:1;
+  display:inline-block;
+  padding:4px 0;
+  text-decoration:underline;
+  text-underline-offset:4px;
+  text-decoration-color:var(--gold);
+}
+.exam-card .metric a:hover, .exam-card .metric a:focus-visible {color:var(--gold)}
 @media(max-width:450px){#brief-date{display:block;margin:4px 0 0}}

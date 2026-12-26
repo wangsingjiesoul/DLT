@@ -54,6 +54,57 @@ async function checkRoundRecovery(page) {
   assert(await page.isHidden('#resumePanel'));
 }
 
+async function checkDailyPractice(page) {
+  await page.click('#editPlan');
+  await page.fill('#choiceGoal','7');
+  await page.fill('#essayGoal','1');
+  await page.click('#saveStudy');
+  const draw = page.waitForResponse(response => response.url().includes('/exam/adaptive?'));
+  await page.click('#dailyChoices');
+  const rows = await (await draw).json();
+  assert(rows.length >= 4);
+  await page.click('.choice:first-child');
+  await page.waitForSelector('#feedback');
+  await page.click('#back');
+  await page.waitForSelector('#catalog:not([inert])');
+  await page.getByText('继续练习 ›', {exact:true}).waitFor();
+  await page.click('#dailyChoices');
+  await page.waitForSelector('#workspace:not([inert])');
+  assert.equal(await page.textContent('#position'),'第 2 题');
+  assert.equal(await page.textContent('#count'),`1 / ${rows.length}`);
+  await page.click('#back');
+  await page.waitForSelector('#catalog:not([inert])');
+
+  // A second device already answered the active question in a different round.
+  const token = await page.evaluate(()=>localStorage.getItem('fluxword_token'));
+  const other = await page.request.post(`${base}/flux-word/api/exam/papers/${rows[1].paper_id}/${rows[1].id}/answer`, {
+    headers:{Authorization:`Bearer ${token}`}, data:{eventId:randomUUID(),choice:'B',elapsedMs:250}
+  });
+  assert(other.ok());
+  await page.route('**/api/history/overview', route => route.fulfill({json:{draw:null}}));
+  await page.route('**/api/gold/history?*', route => route.fulfill({json:{items:[]}}));
+  await page.goto(base);
+  await page.click('#exam-brief a[href$="#daily-choice"]');
+  await page.waitForSelector('#workspace:not([inert])');
+  assert.equal(await page.textContent('#count'),`1 / ${rows.length - 1}`);
+  assert.equal(await page.textContent('#position'),'第 2 题');
+  assert.equal(await page.evaluate(()=>questions[index].id), rows[2].id);
+  await page.goBack();
+  await page.waitForSelector('#catalog:not([inert])');
+  assert.equal(page.url(),base + '/flux-exam/');
+  const planUrl = base + '/flux-word/api/exam/plan';
+  const headers = {Authorization:`Bearer ${token}`};
+  const plan = await (await page.request.get(planUrl,{headers})).json();
+  const reduced = await page.request.put(planUrl, {
+    headers, data:{...plan.settings, choiceGoal:plan.choices}
+  });
+  assert(reduced.ok());
+  await page.click('#dailyChoices');
+  await page.waitForSelector('#dailyChoices:disabled');
+  assert.equal(await page.textContent('#dailyChoices small'),'已完成');
+  assert(await page.isHidden('#workspace'));
+}
+
 (async () => {
   const browser = await chromium.launch({channel:'msedge', headless:true});
   const errors = [];
@@ -159,6 +210,7 @@ async function checkRoundRecovery(page) {
     assert.equal((await send({...data,choice:'D'})).status(),409);
     assert.equal((await send({...data,choice:'E'})).status(),400);
     await checkRoundRecovery(b);
+    await checkDailyPractice(b);
     await a.click('#logout');
     await a.waitForSelector('#auth');
     assert.deepEqual(errors,[]);

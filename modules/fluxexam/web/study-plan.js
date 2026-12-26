@@ -12,6 +12,7 @@ const studyPlan = (() => {
   let revision = 0;
   let editingVersion;
   let saving = false;
+  const shortcuts = new Map([["#daily-choice", choices], ["#daily-essay", essays]]);
 
   function goal(button, done, target, action, available = true) {
     button.hidden = !target;
@@ -71,6 +72,16 @@ const studyPlan = (() => {
     }
   }
 
+  function updateChoices() {
+    if (!current) return;
+    const {choiceGoal} = current.settings;
+    const remaining = choiceGoal - current.choices;
+    const saved = remaining > 0 && roundRecovery.daily(current.today);
+    let action = `练 ${Math.min(20, remaining)} 题`;
+    if (saved) action = saved.pending ? "核对提交" : "继续练习";
+    goal(choices, current.choices, choiceGoal, action);
+  }
+
   function show(plan) {
     current = plan;
     const {examDate, choiceGoal, essayGoal} = plan.settings;
@@ -86,19 +97,35 @@ const studyPlan = (() => {
     const hasGoals = choiceGoal || essayGoal;
     $("planHint").hidden = !!hasGoals;
     $("planHint").textContent = `今日已做行测 ${plan.choices} 题，提交申论 ${plan.essays} 题`;
-    goal(choices, plan.choices, choiceGoal, `练 ${Math.min(20, choiceGoal - plan.choices)} 题`);
+    updateChoices();
     goal(essays, plan.essays, essayGoal, "去作答", !!plan.nextEssay);
     showActivity(plan);
     edit.textContent = examDate || hasGoals ? "调整计划" : "设置计划";
     panel.hidden = false;
   }
 
-  async function refresh() {
+  function startGoal(button) {
+    if (busy || $("catalog").hidden || button.hidden || button.disabled) return;
+    if (button === essays) return openEssay([current.nextEssay]);
+    openPractice({
+      adaptive:true, daily:true, day:current.today, remaining:current.settings.choiceGoal - current.choices,
+      checkpoint:roundRecovery.daily(current.today)
+    });
+  }
+
+  async function refresh(requested) {
     if (!sessionToken || dialog.open || saving) return;
+    const shortcut = shortcuts.get(location.hash);
+    if (shortcut) {
+      requested = shortcut;
+      history.replaceState(history.state, "", location.pathname);
+    }
     const request = ++revision;
     try {
       const plan = await api("exam/plan");
-      if (request === revision) show(plan);
+      if (request !== revision) return;
+      show(plan);
+      if (requested) startGoal(requested);
     } catch {
       if (request !== revision) return;
       current = null;
@@ -176,8 +203,9 @@ const studyPlan = (() => {
     }
   };
 
-  choices.onclick = () => openPractice({adaptive:true, daily:current.settings.choiceGoal - current.choices});
-  essays.onclick = () => openEssay([current.nextEssay]);
+  // Another device may have finished the goal since the catalog was opened.
+  choices.onclick = () => refresh(choices);
+  essays.onclick = () => refresh(essays);
   const visible = () => !document.hidden && !$("catalog").hidden;
   document.addEventListener("visibilitychange", () => {
     if (visible()) refresh();
@@ -188,5 +216,5 @@ const studyPlan = (() => {
   setInterval(() => {
     if (visible() && current && current.today !== todayCN()) refresh();
   }, 30000);
-  return {refresh};
+  return {refresh, updateChoices};
 })();

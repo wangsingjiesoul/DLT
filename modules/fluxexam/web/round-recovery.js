@@ -41,6 +41,11 @@ const roundRecovery = (() => {
     }
   }
 
+  function daily(day) {
+    const rounds = savedRounds().filter(entry => entry.data.kind === "daily" && entry.data.day === day);
+    return rounds.find(entry => entry.pending) || rounds[0];
+  }
+
   function showDetail() {
     const entry = read(list.value);
     if (!entry) return;
@@ -123,7 +128,21 @@ const roundRecovery = (() => {
     }
   }
 
-  async function restore(checkpoint) {
+  function dailyProgress(rows, active, remaining) {
+    const start = Math.max(0, rows.findIndex(q => q.id === active));
+    const ordered = rows.slice(start).concat(rows.slice(0, start));
+    const pending = ordered.filter(q => q.pending);
+    const available = ordered.filter(q => !q.pending && !q.result && !q.answeredToday);
+    const target = pending[0] || available[0];
+    if (!target) return null;
+    // Keep the original order and feedback, even if the goal was reduced.
+    const slots = Math.max(0, remaining - pending.length);
+    const keep = new Set(available.slice(0, slots));
+    const adjusted = rows.filter(q => q.result || q.pending || keep.has(q));
+    return {rows:adjusted, target:target.id, skipped:rows.length - adjusted.length};
+  }
+
+  async function restore(checkpoint, remaining) {
     const {items, active} = checkpoint.data;
     const refs = items.map(({id, paper_id, eventId}) => ({id, paper_id, eventId}));
     const progress = await api("exam/round/resume", {questions:refs});
@@ -131,7 +150,12 @@ const roundRecovery = (() => {
     const rows = [];
     for (const saved of items) {
       const row = byId.get(saved.id);
-      if (!row || row.paper_id !== saved.paper_id) continue;
+      if (!row || row.paper_id !== saved.paper_id) {
+        if (remaining != null && saved.pending) {
+          throw new Error("有待确认的题目已不可用。请在行测题库的「本机续练」中检查这组练习。");
+        }
+        continue;
+      }
       row.reason = saved.reason;
       row.spent = row.result?.elapsedMs ?? saved.spent;
       if (!row.result && saved.pending) {
@@ -139,10 +163,17 @@ const roundRecovery = (() => {
       }
       rows.push(row);
     }
+    const missing = items.length - rows.length;
+    if (remaining != null) {
+      const progress = dailyProgress(rows, active, remaining);
+      if (progress) return {...progress, missing};
+      if (localStorage.getItem(checkpoint.key) === checkpoint.raw) localStorage.removeItem(checkpoint.key);
+      return null;
+    }
     if (!rows.length) throw new Error("这组题目已不可用，可移除本机进度后重新选题。");
     const target = rows.find(q => q.pending) || rows.find(q => q.id === active) ||
       rows.find(q => !q.result) || rows[0];
-    return {rows, target:target.id, missing:items.length - rows.length};
+    return {rows, target:target.id, missing};
   }
 
   list.onchange = showDetail;
@@ -159,14 +190,18 @@ const roundRecovery = (() => {
     if (!confirm(`移除这组本机续练进度？${detail}`)) return;
     if (localStorage.getItem(entry.key) === entry.raw) localStorage.removeItem(entry.key);
     show();
+    studyPlan.updateChoices();
   };
   window.addEventListener("storage", event => {
-    if (event.key?.startsWith(prefix) && !$("catalog").hidden) show(true);
+    if (event.key?.startsWith(prefix) && !$("catalog").hidden) {
+      show(true);
+      studyPlan.updateChoices();
+    }
   });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) save();
     else if (!$("catalog").hidden) show(true);
   });
   window.addEventListener("pagehide", save);
-  return {begin, save, restore, show};
+  return {begin, save, restore, show, daily};
 })();

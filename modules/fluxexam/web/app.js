@@ -306,16 +306,19 @@ function openPractice(scope, pages = [0], paging = false) {
     const params = new URLSearchParams({province,category,point,mode:review,after:pages.at(-1)});
     let rows = scope.rows;
     let restored;
+    if (scope.daily && course !== "choice") scope.sourcePapers = await api("exam/papers");
     if (scope.checkpoint) {
-      restored = await roundRecovery.restore(scope.checkpoint);
+      restored = await roundRecovery.restore(scope.checkpoint, scope.remaining);
+      if (!restored) scope.checkpoint = null;
+    }
+    if (restored) {
       rows = restored.rows;
     } else if (scope.adaptive) {
       const plan = new URLSearchParams({province,limit:$("planSize").value});
       if (scope.daily) {
         plan.set("province", "");
         plan.set("daily", "true");
-        plan.set("limit", Math.min(20, scope.daily));
-        if (course !== "choice") scope.sourcePapers = await api("exam/papers");
+        plan.set("limit", Math.min(20, scope.remaining));
       }
       rows = await api(`exam/adaptive?${plan}`);
     } else if (scope.fromHistory) {
@@ -375,7 +378,8 @@ function openPractice(scope, pages = [0], paging = false) {
     document.querySelector("#workspace nav").hidden = review !== "all";
     document.querySelector("#workspace .toolbar").hidden = freshRound || (review !== "all" && $("category").hidden);
     await setupPractice(review, restored?.target);
-    if (restored?.missing) message(`已跳过 ${restored.missing} 道不可用的题目。`);
+    if (restored?.skipped) message("已按今日作答记录和剩余目标调整本轮题目。");
+    else if (restored?.missing) message(`已跳过 ${restored.missing} 道不可用的题目。`);
     window.scrollTo(0,0);
   });
 }

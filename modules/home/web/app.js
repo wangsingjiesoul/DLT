@@ -90,6 +90,29 @@ async function wordBrief(token, day) {
   };
 }
 
+function examProgress(plan, exam) {
+  const detail = document.createDocumentFragment();
+  function addGoal(name, count, goal, action) {
+    if (!goal) return;
+    if (detail.hasChildNodes()) detail.append(" · ");
+    const progress = `${name} ${count} / ${goal}`;
+    if (count >= goal || !action) {
+      detail.append(progress);
+      return;
+    }
+    const link = document.createElement("a");
+    link.href = "/flux-exam/#" + action;
+    link.textContent = progress;
+    link.setAttribute("aria-label", `进入今日${name}计划，已完成 ${count} / ${goal} 题`);
+    detail.append(link);
+  }
+  addGoal("行测", plan.choices, plan.settings.choiceGoal, "daily-choice");
+  addGoal("申论", plan.essays, plan.settings.essayGoal, plan.nextEssay && "daily-essay");
+  if (!detail.hasChildNodes()) detail.append(`行测 ${plan.choices} 题 · 申论 ${plan.essays} 题`);
+  detail.append(exam ? `\n待纠错 ${exam.wrong} 题` : "\n错题数暂不可用");
+  return detail;
+}
+
 async function examBrief(token) {
   const [overview, study] = await Promise.allSettled([
     readBrief("/flux-word/api/exam/overview", token),
@@ -103,18 +126,14 @@ async function examBrief(token) {
   if (plan) {
     const {examDate, choiceGoal, essayGoal} = plan.settings;
     if (examDate || choiceGoal || essayGoal || !exam) {
-      const progress = [];
-      if (choiceGoal) progress.push(`行测 ${plan.choices} / ${choiceGoal}`);
-      if (essayGoal) progress.push(`申论 ${plan.essays} / ${essayGoal}`);
       let title = "今日计划";
       if (examDate) {
         if (plan.daysLeft === 0) title = "今天考试";
         else if (plan.daysLeft < 0) title = "考试已结束";
         else title = `距考试 ${plan.daysLeft} 天`;
       }
-      const counts = progress.join(" · ") || `行测 ${plan.choices} 题 · 申论 ${plan.essays} 题`;
       return {
-        title, detail:counts + (exam ? `\n待纠错 ${exam.wrong} 题` : "\n错题数暂不可用"),
+        title, detail:examProgress(plan, exam),
         value:Math.min(plan.choices, choiceGoal) + Math.min(plan.essays, essayGoal),
         max:choiceGoal + essayGoal, label:"今日备考计划"
       };
