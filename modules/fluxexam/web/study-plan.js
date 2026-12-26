@@ -50,6 +50,14 @@ const studyPlan = (() => {
     const activeDays = recent.filter(row => row.choices || row.essays).length;
     const choiceCount = recent.reduce((total, row) => total + row.choices, 0);
     const essayCount = recent.reduce((total, row) => total + row.essays, 0);
+    const review = $("reviewWeek");
+    review.hidden = !activeDays;
+    review.onclick = () => {
+      let subject = course;
+      if (!choiceCount) subject = "essay";
+      if (!essayCount) subject = "choice";
+      openRecords(subject, today, 7);
+    };
     $("recentTotals").textContent = `练习 ${activeDays} 天 · 行测 ${choiceCount} 题 · 申论 ${essayCount} 题`;
     const dates = $("recentDates");
     const choiceRow = $("recentChoices");

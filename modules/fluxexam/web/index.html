@@ -70,7 +70,10 @@
               <tr id="recentEssays"><th scope="row">申论</th></tr>
             </tbody>
           </table>
-          <p>按北京时间逐日去重，点击题数查看每次作答。</p>
+          <div class="recent-review">
+            <p>按北京时间逐日去重，点击题数查看每次作答。</p>
+            <button id="reviewWeek">复盘近 7 天<svg><use href="icons.svg#arrow-right"/></svg></button>
+          </div>
         </details>
       </section>
       <div class="course-bar">
@@ -267,11 +270,19 @@
     <section id="historyPage" hidden>
       <button id="historyBack"><svg><use href="icons.svg#arrow-left"/></svg>返回题库</button>
       <div class="paper-head">
-        <h1>答题记录</h1>
+        <div>
+          <h1>答题记录</h1>
+          <p id="historyRange" class="muted" hidden></p>
+        </div>
         <div class="history-filters">
           <select id="historySubject" aria-label="记录科目"><option value="choice">行测</option><option value="essay">申论</option></select>
           <input type="date" id="historyDay" aria-label="作答日期（北京时间）">
-          <button id="allDays">全部日期</button>
+          <div class="history-periods" role="group" aria-label="快捷选择作答日期">
+            <button data-days="1">今天</button>
+            <button data-days="7">近 7 天</button>
+            <button data-days="30">近 30 天</button>
+            <button data-days="0" id="allDays">全部日期</button>
+          </div>
         </div>
       </div>
       <section id="historyTopics" aria-labelledby="topicsTitle" hidden>

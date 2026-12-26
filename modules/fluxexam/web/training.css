@@ -84,6 +84,10 @@ button.focus-point:hover:not(:disabled){background:#ffffffb0}
 #historyBack,#essayBack{color:var(--ink);padding:0}
 .history-filters{flex-wrap:wrap;gap:6px}
 .history-filters input{width:auto;margin:0;height:40px}
+#historyRange{font-size:13px;font-variant-numeric:tabular-nums;margin-top:4px}
+.history-periods{display:flex;gap:2px;background:#e5edea;border-radius:7px;padding:2px}
+.history-periods button{min-height:36px;font-size:14px}
+.history-periods button[aria-pressed=true]{background:white;color:var(--ink);font-weight:600;box-shadow:0 1px 3px #103d381a}
 #historyTopics{padding:12px 16px 16px;background:#e4f1eb;border-radius:9px;margin-bottom:8px}
 .topic-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
 #topicsTitle{font-size:16px;font-weight:600;color:var(--ink);line-height:1.5}
@@ -158,6 +162,9 @@ button.focus-point:hover:not(:disabled){background:#ffffffb0}
   #poolCount{font-size:13px}
   .picks button{font-size:13px;min-height:36px;padding:4px 8px}
   .history-filters{width:100%}
+  .history-periods{width:100%;justify-content:space-between}
+  .history-periods button{flex:auto}
+  .history-filters input{flex:1}
   .history-filters select,.history-filters input,.history-filters button{padding:5px;font-size:13px}
   #topic{min-width:0;overflow-wrap:anywhere}
   .meta{gap:4px}

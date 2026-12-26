@@ -43,6 +43,8 @@
 #recentActivity thead th:last-child { color: #ffe2a8; }
 #recentActivity td { padding: 0; height: 40px; color: #b4ccc4; }
 #recentActivity button { width: 100%; padding: 0; background: #ffffff14; color: #ffe2a8; font-weight: 600; }
+.recent-review { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+#recentActivity #reviewWeek { width: auto; padding: 0 10px; margin-left: auto; }
 #studyDialog { padding: 0; border: 0; color: inherit; width: min(440px, 94vw); border-radius: 12px; }
 #studyDialog::backdrop { background: #10282294; }
 .study-fields { padding: 22px 24px; }

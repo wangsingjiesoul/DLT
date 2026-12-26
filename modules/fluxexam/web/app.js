@@ -317,9 +317,8 @@ function openPractice(scope, pages = [0], paging = false) {
     if (scope.training) choiceTraining.heading(selection, rows.length);
     if (scope.fromHistory) {
       $("title").textContent = "行测错题重练";
-      const date = $("historyDay").value || "全部日期";
       const focus = historyTopic ? `${historyTopic.category} · ${historyTopic.point}` : "";
-      $("origin").textContent = [date, focus, `本轮 ${rows.length} 题`].filter(Boolean).join(" / ");
+      $("origin").textContent = [historyPeriod.label, focus, `本轮 ${rows.length} 题`].filter(Boolean).join(" / ");
     }
     $("backLabel").textContent = scope.fromHistory ? "返回答题记录" : "返回题库";
     $("historyPage").hidden = true;

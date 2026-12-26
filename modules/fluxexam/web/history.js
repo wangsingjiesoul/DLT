@@ -2,6 +2,38 @@
 
 let historyCursor = 0;
 let historyTopic = null;
+let historyPeriod;
+const periodButtons = document.querySelectorAll(".history-periods button");
+
+function setHistoryPeriod(end, days = 1) {
+  const multiple = days > 1;
+  let day = end;
+  if (multiple) {
+    // The end is a Beijing calendar date. Use UTC arithmetic to avoid browser DST changes.
+    const start = new Date(end + "T00:00:00Z");
+    start.setUTCDate(start.getUTCDate() - days + 1);
+    day = start.toISOString().slice(0, 10);
+  }
+  const label = multiple ? `${day} 至 ${end}` : day || "全部日期";
+  historyPeriod = {day, through:multiple ? end : "", label};
+  historyTopic = null;
+  $("historyDay").value = multiple ? "" : day;
+  $("historyRange").hidden = !multiple;
+  $("historyRange").textContent = label;
+  let selected = days;
+  if (!end) selected = 0;
+  else if (!multiple && end !== todayCN()) selected = null;
+  for (const button of periodButtons) {
+    button.setAttribute("aria-pressed", Number(button.dataset.days) === selected);
+  }
+}
+
+function changeHistoryPeriod(end, days) {
+  run(async () => {
+    setHistoryPeriod(end, days);
+    await records();
+  });
+}
 
 function selectHistoryTopic(topic) {
   run(async () => {
@@ -48,7 +80,7 @@ function topicCounts(topic) {
 
 function showHistoryStats(subject, totals, retry) {
   const stats = $("historyStats");
-  const {total, duration, correct} = totals;
+  const {total, duration, correct, questions, first_correct} = totals;
   const button = $("retryMistakes");
   button.hidden = !retry.length;
   if (!total) {
@@ -69,12 +101,17 @@ function showHistoryStats(subject, totals, retry) {
     summary.append(" · 错题已全部订正");
   }
   stats.prepend(summary);
+  if (questions && questions < total) {
+    const firstRate = Math.round(100 * first_correct / questions);
+    stats.prepend(element("strong", `时段内首次答对 ${first_correct} / ${questions} 题 · 首次正确率 ${firstRate}%`));
+  }
 }
 
 function historyEntry(subject, row) {
   const button = element("button", "", "record");
   const title = element("span", "");
-  const submitted = $("historyDay").value ? row.submitted.split(" ")[1] : row.submitted;
+  const singleDay = historyPeriod.day && !historyPeriod.through;
+  const submitted = singleDay ? row.submitted.split(" ")[1] : row.submitted;
   title.append(element("strong", `${row.title} · 第 ${row.position} 题`),
     element("small", [submitted, row.category, row.knowledge_point].filter(Boolean).join(" · ")));
   const state = row.correct === null ? "已提交" : row.correct ? "正确" : "错误";
@@ -93,7 +130,9 @@ function historyEntry(subject, row) {
 
 async function records(more = false) {
   const subject = $("historySubject").value;
-  const params = new URLSearchParams({day:$("historyDay").value, before:more ? historyCursor : 0});
+  const {day, through} = historyPeriod;
+  const params = new URLSearchParams({day, before:more ? historyCursor : 0});
+  if (through) params.set("through", through);
   if (historyTopic) {
     params.set("category", historyTopic.category);
     params.set("point", historyTopic.point);
@@ -125,11 +164,10 @@ async function records(more = false) {
   return retry;
 }
 
-function openRecords(subject, day) {
+function openRecords(subject, day, days) {
   return run(async () => {
     $("historySubject").value = subject;
-    $("historyDay").value = day;
-    historyTopic = null;
+    setHistoryPeriod(day, days);
     await records();
     homeScroll = window.scrollY;
     history.pushState({practice:true, records:true}, "", location.pathname);
@@ -140,12 +178,13 @@ function openRecords(subject, day) {
 }
 
 $("records").onclick = () => openRecords(course, todayCN());
-$("historySubject").onchange = $("historyDay").onchange = $("clearTopic").onclick = () => selectHistoryTopic(null);
+$("historySubject").onchange = $("clearTopic").onclick = () => selectHistoryTopic(null);
+$("historyDay").onchange = () => changeHistoryPeriod($("historyDay").value);
 $("reloadHistory").onclick = () => run(() => records());
-$("allDays").onclick = () => {
-  $("historyDay").value = "";
-  selectHistoryTopic(null);
-};
+for (const button of periodButtons) {
+  const days = Number(button.dataset.days);
+  button.onclick = () => changeHistoryPeriod(days ? todayCN() : "", days);
+}
 $("moreHistory").onclick = () => run(() => records(true));
 $("retryMistakes").onclick = () => openPractice({fromHistory:true});
 $("historyBack").onclick = backToCatalog;
