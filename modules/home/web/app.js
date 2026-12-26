@@ -32,6 +32,7 @@ const signedOut = new Map(["word", "exam"].map(name => {
   return [el, el.textContent];
 }));
 let briefVersion = 0;
+let learningVersion = 0;
 let briefDay;
 
 function learningToken() {
@@ -90,13 +91,18 @@ async function wordBrief(token, day) {
 }
 
 async function examBrief(token) {
-  const [exam, plan] = await Promise.all([
+  const [overview, study] = await Promise.allSettled([
     readBrief("/flux-word/api/exam/overview", token),
-    readBrief("/flux-word/api/exam/plan", token).catch(() => null)
+    readBrief("/flux-word/api/exam/plan", token)
   ]);
+  for (const result of [overview, study]) {
+    if (result.reason?.status === 401) throw result.reason;
+  }
+  const exam = overview.value;
+  const plan = study.value;
   if (plan) {
     const {examDate, choiceGoal, essayGoal} = plan.settings;
-    if (examDate || choiceGoal || essayGoal) {
+    if (examDate || choiceGoal || essayGoal || !exam) {
       const progress = [];
       if (choiceGoal) progress.push(`行测 ${plan.choices} / ${choiceGoal}`);
       if (essayGoal) progress.push(`申论 ${plan.essays} / ${essayGoal}`);
@@ -106,14 +112,15 @@ async function examBrief(token) {
         else if (plan.daysLeft < 0) title = "考试已结束";
         else title = `距考试 ${plan.daysLeft} 天`;
       }
+      const counts = progress.join(" · ") || `行测 ${plan.choices} 题 · 申论 ${plan.essays} 题`;
       return {
-        title,
-        detail:(progress.join(" · ") || `今日行测 ${exam.today} 题`) + `\n待纠错 ${exam.wrong} 题`,
+        title, detail:counts + (exam ? `\n待纠错 ${exam.wrong} 题` : "\n错题数暂不可用"),
         value:Math.min(plan.choices, choiceGoal) + Math.min(plan.essays, essayGoal),
         max:choiceGoal + essayGoal, label:"今日备考计划"
       };
     }
   }
+  if (!exam) throw overview.reason;
   if (!exam.total) return {title:"暂无行测题", detail:"进入知岸查看申论与答题记录"};
   return {
     title:`今日行测 ${exam.today} 题`,
@@ -123,61 +130,84 @@ async function examBrief(token) {
 }
 
 function clearPrivateBrief() {
+  learningVersion++;
   for (const [el, text] of signedOut) el.textContent = text;
+}
+
+async function fillBrief(name, request, current) {
+  const el = document.getElementById(name + "-brief");
+  if (!el.querySelector("strong")) el.textContent = "读取中…";
+  try {
+    const data = await request;
+    if (!current()) return;
+    const title = document.createElement("strong");
+    title.textContent = data.title;
+    el.replaceChildren(title, data.detail);
+    if (data.max) {
+      const progress = document.createElement("progress");
+      progress.max = data.max;
+      progress.value = Math.min(data.max, data.value);
+      progress.setAttribute("aria-label", data.label);
+      el.append(progress);
+    }
+  } catch (error) {
+    if (!current()) return;
+    el.textContent = error.status === 401 ? "登录已过期，请重新登录" : "暂时无法读取，可刷新重试";
+  }
+}
+
+function loadLearningBrief() {
+  const token = learningToken();
+  if (!token) return clearPrivateBrief();
+  const version = ++learningVersion;
+  const current = () => version === learningVersion && token === learningToken();
+  return Promise.all([
+    fillBrief("word", wordBrief(token, briefDay), current),
+    fillBrief("exam", examBrief(token), current)
+  ]);
 }
 
 async function loadBrief() {
   const version = ++briefVersion;
-  const token = learningToken();
+  const current = () => version === briefVersion;
   const day = beijingDay.format(new Date());
+  if (day !== briefDay) clearPrivateBrief();
   briefDay = day;
-  document.getElementById("brief-date").textContent = day + " · 北京时间";
+  document.getElementById("brief-date").textContent = briefDay + " · 北京时间";
   refreshBrief.hidden = false;
   refreshBrief.disabled = true;
   refreshBrief.textContent = "更新中…";
-  clearPrivateBrief();
-  async function fill(name, load, auth) {
-    const el = document.getElementById(name + "-brief");
-    el.textContent = "读取中…";
-    try {
-      const data = await load(auth, day);
-      if (version !== briefVersion || (auth && auth !== learningToken())) return;
-      const title = document.createElement("strong");
-      title.textContent = data.title;
-      el.replaceChildren(title, data.detail);
-      if (data.max) {
-        const progress = document.createElement("progress");
-        progress.max = data.max;
-        progress.value = Math.min(data.max, data.value);
-        progress.setAttribute("aria-label", data.label);
-        el.append(progress);
-      }
-    } catch (error) {
-      if (version !== briefVersion) return;
-      el.textContent = error.status === 401 ? "登录已过期，请重新登录" : "暂时无法读取，可刷新重试";
-    }
-  }
-  const tasks = [fill("draw", drawBrief), fill("gold", goldBrief)];
-  if (token) tasks.push(fill("word", wordBrief, token), fill("exam", examBrief, token));
-  await Promise.all(tasks);
-  if (version !== briefVersion) return;
+  await Promise.all([
+    fillBrief("draw", drawBrief(), current),
+    fillBrief("gold", goldBrief(), current),
+    loadLearningBrief()
+  ]);
+  if (!current()) return;
   refreshBrief.disabled = false;
   refreshBrief.textContent = "刷新概览";
 }
 
 refreshBrief.onclick = loadBrief;
 window.addEventListener("storage", event => {
-  if (!event.key || event.key === "fluxword_token") loadBrief();
+  if (!event.key || event.key === "fluxword_token") {
+    clearPrivateBrief();
+    if (!document.hidden && briefDay) loadLearningBrief();
+  }
 });
 window.addEventListener("pagehide", () => {
   briefVersion++;
+  briefDay = null;
   clearPrivateBrief();
 });
 window.addEventListener("pageshow", loadBrief);
 function checkBriefDay() {
-  if (!document.hidden && briefDay !== beijingDay.format(new Date())) loadBrief();
+  if (!document.hidden && briefDay && briefDay !== beijingDay.format(new Date())) loadBrief();
 }
-document.addEventListener("visibilitychange", checkBriefDay);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden || !briefDay) return;
+  if (briefDay === beijingDay.format(new Date())) loadLearningBrief();
+  else loadBrief();
+});
 setInterval(checkBriefDay, 30000);
 
 if (typeof dialog.showModal === "function") {
