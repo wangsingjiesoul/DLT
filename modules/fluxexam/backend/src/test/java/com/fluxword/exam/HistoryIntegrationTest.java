@@ -128,6 +128,41 @@ class HistoryIntegrationTest {
         assertThat(history.page(uid, false, null, 0).retry()).isEmpty();
     }
 
+    @Test void mistakeTopicsCountRepeatedErrorsAndFilterByCategoryAcrossPages() {
+        long uid = account();
+        long paper = paper(uid, 3);
+        db.update("""
+            UPDATE fluxexam_questions SET category='资料'
+            WHERE id=(SELECT question_id FROM fluxexam_paper_questions WHERE paper_id=? AND position=3)
+            """, paper);
+        answer(uid, paper, 1, -1, false);
+        for (int i = 0; i < 31; i++) answer(uid, paper, 1, i, false);
+        answer(uid, paper, 2, 31, false);
+        answer(uid, paper, 2, 32, true);
+        answer(uid, paper, 3, 33, false);
+        var page = history.page(uid, false, DAY, 0, "数量", "计算");
+        assertThat(page.topics()).containsExactly(
+                new HistoryRepository.Topic("数量", "计算", 32, 2, 1),
+                new HistoryRepository.Topic("资料", "计算", 1, 1, 1));
+        assertThat(page.totals()).containsEntry("total", 33L).containsEntry("correct", 1L)
+                .containsEntry("duration", 99000L);
+        assertThat(page.rows()).hasSize(30).allMatch(row -> "数量".equals(row.get("category")));
+        assertThat(page.retry()).singleElement().satisfies(row -> assertThat(row).containsEntry("source_position", 1));
+        long cursor = (Long) page.rows().getLast().get("id");
+        var next = history.page(uid, false, DAY, cursor, "数量", "计算");
+        assertThat(next.rows()).hasSize(3);
+        assertThat(next.topics()).isEmpty();
+        answer(uid, paper, 1, 86400, true);
+        var corrected = history.page(uid, false, DAY, 0, "数量", "计算");
+        assertThat(corrected.topics().getLast()).isEqualTo(new HistoryRepository.Topic("数量", "计算", 32, 2, 0));
+        assertThat(corrected.retry()).isEmpty();
+        assertThat(history.page(uid, false, null, 0).topics().getLast().mistakes()).isEqualTo(33);
+        assertThat(history.page(uid, true, DAY, 0).topics()).isEmpty();
+        assertThat(history.page(account(), false, DAY, 0).topics()).isEmpty();
+        db.update("UPDATE fluxexam_papers SET published=false WHERE id=?", paper);
+        assertThat(history.page(uid, false, DAY, 0).topics()).isEmpty();
+    }
+
     @Test void retriesCoverAllPagesAndRotateAttemptedQuestions() {
         long uid = account();
         long paper = paper(uid, 32);
@@ -135,6 +170,7 @@ class HistoryIntegrationTest {
         var first = history.page(uid, false, DAY, 0);
         assertThat(first.more()).isTrue();
         assertThat(first.retry()).hasSize(20);
+        assertThat(first.topics().getFirst().pending()).isEqualTo(32);
         assertThat(first.retry().getFirst()).containsEntry("source_position", 1);
         long cursor = (Long) first.rows().getLast().get("id");
         var next = history.page(uid, false, DAY, cursor);

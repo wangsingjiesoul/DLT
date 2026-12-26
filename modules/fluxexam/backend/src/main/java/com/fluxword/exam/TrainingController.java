@@ -205,10 +205,12 @@ public class TrainingController {
 
     @GetMapping("/history/{subject}")
     public HistoryRepository.Page history(@RequestAttribute("user") User user, @PathVariable String subject,
-            @RequestParam(defaultValue="") String day, @RequestParam(defaultValue="0") long before) {
-        if (before < 0) throw bad();
+            @RequestParam(defaultValue="") String day, @RequestParam(defaultValue="0") long before,
+            @RequestParam(defaultValue="") String category, @RequestParam(defaultValue="") String point) {
+        boolean essay = essaySubject(subject);
+        if (before < 0 || category.isEmpty() != point.isEmpty() || (essay && !point.isEmpty())) throw bad();
         LocalDate date = day.isEmpty() ? null : LocalDate.parse(day);
-        return history.page(user.getId(), essaySubject(subject), date, before);
+        return history.page(user.getId(), essay, date, before, category, point);
     }
 
     @GetMapping("/history/{subject}/{id}")

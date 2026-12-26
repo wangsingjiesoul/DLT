@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 
 @Repository
+@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 public class HistoryRepository {
     private static final int PAGE_SIZE = 30;
     private static final int RETRY_SIZE = 20;
@@ -22,8 +23,9 @@ public class HistoryRepository {
         this.db = db;
     }
 
+    public record Topic(String category, String point, long mistakes, long questions, long pending) {}
     public record Page(List<Map<String,Object>> rows, Map<String,Object> totals, boolean more,
-                       List<Map<String,Object>> retry) {}
+                       List<Map<String,Object>> retry, List<Topic> topics) {}
 
     private static final String CHOICE_HISTORY = """
         FROM fluxexam_attempts a JOIN fluxexam_questions q ON q.id=a.question_id
@@ -38,8 +40,11 @@ public class HistoryRepository {
         WHERE a.user_id=? AND p.owner_id=a.user_id AND p.published
         """;
 
-    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Page page(long userId, boolean essay, LocalDate day, long before) {
+        return page(userId, essay, day, before, "", "");
+    }
+
+    public Page page(long userId, boolean essay, LocalDate day, long before, String category, String point) {
         List<Object> args = new ArrayList<>();
         args.add(userId);
         String from = essay ? ESSAY_HISTORY : CHOICE_HISTORY;
@@ -48,6 +53,13 @@ public class HistoryRepository {
             from += " AND a.created_at>=? AND a.created_at<? ";
             args.add(start.toOffsetDateTime());
             args.add(start.plusDays(1).toOffsetDateTime());
+        }
+        // Keep the other topics available when the user drills into one of them.
+        List<Topic> topics = !essay && before == 0 ? mistakeTopics(from, args) : List.of();
+        if (!essay && !point.isEmpty()) {
+            from += " AND q.category=? AND q.knowledge_point=? ";
+            args.add(category);
+            args.add(point);
         }
         String score = essay ? "" : ", count(*) FILTER (WHERE a.correct) AS correct ";
         var totals = db.queryForMap("SELECT count(*) AS total, coalesce(sum(a.elapsed_ms),0) AS duration "
@@ -61,7 +73,7 @@ public class HistoryRepository {
             args.add(before);
         }
         String fields = essay ? "q.position,NULL::boolean AS correct,left(q.prompt,75)"
-                : "coalesce(pq.source_no,pq.position) AS position,a.correct,left(q.stem,75)";
+                : "coalesce(pq.source_no,pq.position) AS position,a.correct,q.knowledge_point,left(q.stem,75)";
         args.add(PAGE_SIZE + 1);
         var rows = db.queryForList("""
             SELECT a.id,a.elapsed_ms,p.title,p.province,q.category,
@@ -69,10 +81,34 @@ public class HistoryRepository {
             """ + fields + " AS preview " + from + " ORDER BY a.id DESC LIMIT ?", args.toArray());
         boolean more = rows.size() > PAGE_SIZE;
         if (more) rows.removeLast();
-        return new Page(rows, totals, more, retry);
+        return new Page(rows, totals, more, retry, topics);
     }
 
     // The date selects mistakes. A correction on any later day retires that mistake.
+    private static final String UNCORRECTED = """
+        NOT EXISTS (
+            SELECT 1 FROM fluxexam_attempts c
+            WHERE c.user_id=m.user_id AND c.question_id=m.id AND c.id>m.attempt AND c.correct
+        )
+        """;
+
+    private List<Topic> mistakeTopics(String from, List<Object> args) {
+        return db.query("""
+            WITH missed AS (
+                SELECT q.id,a.user_id,q.category,q.knowledge_point,max(a.id) AS attempt,count(*) AS mistakes
+            """ + from + """
+                AND NOT a.correct GROUP BY q.id,a.user_id
+            )
+            SELECT m.category,m.knowledge_point,sum(m.mistakes) AS mistakes,count(*) AS questions,
+                   count(*) FILTER (WHERE
+            """ + UNCORRECTED + """
+                   ) AS pending
+            FROM missed m GROUP BY m.category,m.knowledge_point
+            ORDER BY pending DESC,mistakes DESC,questions DESC,m.category,m.knowledge_point
+            """, (row, i) -> new Topic(row.getString("category"), row.getString("knowledge_point"),
+                row.getLong("mistakes"), row.getLong("questions"), row.getLong("pending")), args.toArray());
+    }
+
     private List<Map<String,Object>> pendingMistakes(String from, List<Object> args) {
         var params = new ArrayList<>(args);
         params.add(RETRY_SIZE);
@@ -87,10 +123,8 @@ public class HistoryRepository {
                    f.user_id IS NOT NULL AS favorite
             FROM missed m
             LEFT JOIN fluxexam_favorites f ON f.user_id=m.user_id AND f.question_id=m.id
-            WHERE NOT EXISTS (
-                SELECT 1 FROM fluxexam_attempts c
-                WHERE c.user_id=m.user_id AND c.question_id=m.id AND c.id>m.attempt AND c.correct
-            )
+            WHERE
+            """ + UNCORRECTED + """
             ORDER BY (SELECT max(t.id) FROM fluxexam_attempts t
                       WHERE t.user_id=m.user_id AND t.question_id=m.id)
             LIMIT ?
