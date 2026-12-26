@@ -5,7 +5,7 @@ const roundRecovery = (() => {
   const panel = $("resumePanel");
   const list = $("roundList");
   const warning = $("roundWarning");
-  const labels = {random:"随机刷题", adaptive:"自适应训练", daily:"每日行测"};
+  const labels = {random:"随机刷题", adaptive:"自适应训练", daily:"每日行测", consolidation:"隔日巩固"};
   const eventPattern = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
   const isId = value => Number.isSafeInteger(value) && value > 0;
   const isList = value => Array.isArray(value) && value.every(item => typeof item === "string");
@@ -41,8 +41,9 @@ const roundRecovery = (() => {
     }
   }
 
-  function daily(day) {
-    const rounds = savedRounds().filter(entry => entry.data.kind === "daily" && entry.data.day === day);
+  function forDay(kind, day, region) {
+    const rounds = savedRounds().filter(({data}) => data.kind === kind && data.day === day &&
+      (region == null || data.region === region));
     return rounds.find(entry => entry.pending) || rounds[0];
   }
 
@@ -75,7 +76,7 @@ const roundRecovery = (() => {
 
   function begin(scope) {
     warning.hidden = true;
-    if (!accountId || (!scope.random && !scope.adaptive)) return null;
+    if (!accountId || (!scope.random && !scope.training)) return null;
     return scope.checkpoint || {key:prefix + crypto.randomUUID(), raw:null};
   }
 
@@ -105,7 +106,7 @@ const roundRecovery = (() => {
         pending:q.pending?.choice
       }));
       const raw = JSON.stringify({
-        kind:selection.random ? "random" : selection.daily ? "daily" : "adaptive",
+        kind:selection.random ? "random" : selection.training,
         day:selection.day, region:selection.region, filter:selection.random,
         active:current.id, updated:Date.now(), items
       });
@@ -181,7 +182,7 @@ const roundRecovery = (() => {
     const checkpoint = read(list.value);
     if (!checkpoint) return show();
     const {kind, day, region, filter} = checkpoint.data;
-    openPractice({checkpoint, day, region, random:filter, adaptive:kind !== "random", daily:kind === "daily"});
+    openPractice({checkpoint, day, region, random:filter, training:kind === "random" ? null : kind});
   };
   $("discardRound").onclick = () => {
     const entry = read(list.value);
@@ -203,5 +204,5 @@ const roundRecovery = (() => {
     else if (!$("catalog").hidden) show(true);
   });
   window.addEventListener("pagehide", save);
-  return {begin, save, restore, show, daily};
+  return {begin, save, restore, show, forDay};
 })();

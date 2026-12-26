@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="./study-plan.css">
   <script src="./app.js" defer></script>
   <script src="./training.js" defer></script>
+  <script src="./choice-training.js" defer></script>
   <script src="./history.js" defer></script>
   <script src="./round-recovery.js" defer></script>
   <script src="./study-plan.js" defer></script>
@@ -131,6 +132,12 @@
             <div class="section-title"><h2>我的复习</h2></div>
             <button id="reviewWrong" class="entry">
               <svg><use href="icons.svg#book-x"/></svg>错题本<span id="wrongCount"></span>
+              <svg><use href="icons.svg#chevron-right"/></svg>
+            </button>
+            <button id="consolidate" class="entry" hidden>
+              <svg><use href="icons.svg#clock"/></svg>
+              <span>隔日巩固<small id="dueHint"></small></span>
+              <span id="dueCount"></span>
               <svg><use href="icons.svg#chevron-right"/></svg>
             </button>
             <button id="reviewSaved" class="entry">

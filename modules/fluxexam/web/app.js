@@ -199,48 +199,6 @@ function subjectRow(category, points) {
   return section;
 }
 
-const planReasons = {
-  retry: "错题回练",
-  related: "薄弱考点 · 同类新题",
-  speed: "上次答对超过 90 秒 · 提速练习",
-  new: "拓展新题",
-  review: "巩固已答对的题"
-};
-
-function renderPlan(rows, total, done) {
-  $("adaptive").hidden = course !== "choice" || !total;
-  if ($("adaptive").hidden) return;
-  const score = row => (2 * row.wrong + row.slow) / (row.done + 2);
-  const focus = rows.filter(row => row.wrong || row.slow)
-    .sort((a,b) => score(b) - score(a)).slice(0, 3);
-  $("planSummary").textContent = focus.length
-    ? "按每题最近一次作答，优先回练错题和答对超过 90 秒的题。"
-    : done === total ? "已完成全部题目，继续巩固已练考点。"
-    : done ? "已练题目表现稳定，优先拓展新题。" : "从不同题型开始，作答后按考点调整下一组。";
-  $("focusPoints").replaceChildren(...focus.map(row => {
-    const button = element("button", "", "focus-point");
-    const rate = Math.round(100 * (row.done - row.wrong) / row.done);
-    const detail = [row.wrong && `错 ${row.wrong} 题`, row.slow && `需提速 ${row.slow} 题`].filter(Boolean);
-    button.append(element("strong", row.knowledge_point + " ›"),
-      element("small", `${row.category} · ${detail.join(" · ")}`),
-      element("span", `已做 ${row.done} 题 · 正确率 ${rate}% · 平均 ${row.seconds} 秒`));
-    button.onclick = () => openPractice({category:row.category, point:row.knowledge_point});
-    return button;
-  }));
-  const size = $("planSize");
-  const amounts = [...new Set([5,10,20].map(count => Math.min(count,total)))];
-  size.replaceChildren(...amounts.map(count => new Option(`${count} 题`, count)));
-  size.value = String(amounts.includes(preferredPlanSize) ? preferredPlanSize : Math.min(10,total));
-  size.hidden = amounts.length === 1;
-  $("startPlan").firstChild.textContent = size.hidden ? `练习全部 ${total} 题` : "开始训练";
-}
-
-let preferredPlanSize = 10;
-$("planSize").onchange = () => {
-  preferredPlanSize = Number($("planSize").value);
-};
-$("startPlan").onclick = () => openPractice({adaptive:true});
-
 async function loadCatalog(region) {
   const rows = course==="essay" ? [] : await api(`exam/catalog?${new URLSearchParams({province:region})}`);
   if (province !== region) {
@@ -269,7 +227,7 @@ async function loadCatalog(region) {
   $("savedCount").textContent = `${saved} 题`;
   $("reviewWrong").disabled = !wrong;
   $("reviewSaved").disabled = !saved;
-  renderPlan(rows, total, done);
+  choiceTraining.render(rows, total, done);
   $("catalogTitle").textContent = course==="essay" ? "申论题库" : "行测题库";
   $("choiceReview").hidden = course==="essay";
   $("essayReview").hidden = course!=="essay";
@@ -306,21 +264,16 @@ function openPractice(scope, pages = [0], paging = false) {
     const params = new URLSearchParams({province,category,point,mode:review,after:pages.at(-1)});
     let rows = scope.rows;
     let restored;
-    if (scope.daily && course !== "choice") scope.sourcePapers = await api("exam/papers");
+    const daily = scope.training === "daily";
+    if (daily && course !== "choice") scope.sourcePapers = await api("exam/papers");
     if (scope.checkpoint) {
       restored = await roundRecovery.restore(scope.checkpoint, scope.remaining);
       if (!restored) scope.checkpoint = null;
     }
     if (restored) {
       rows = restored.rows;
-    } else if (scope.adaptive) {
-      const plan = new URLSearchParams({province,limit:$("planSize").value});
-      if (scope.daily) {
-        plan.set("province", "");
-        plan.set("daily", "true");
-        plan.set("limit", Math.min(20, scope.remaining));
-      }
-      rows = await api(`exam/adaptive?${plan}`);
+    } else if (scope.training) {
+      rows = await choiceTraining.questions(scope);
     } else if (scope.fromHistory) {
       rows = await records();
       if (!rows.length) return message("这段时间的错题已全部订正。");
@@ -329,10 +282,11 @@ function openPractice(scope, pages = [0], paging = false) {
     }
     if (!rows.length) {
       if (!paging) await loadCatalog(province);
-      return message(scope.daily ? "今天已练完所有可用的行测题。" : "当前范围已没有可练习的题目。");
+      if (scope.training === "consolidation") return message("当前地区的隔日巩固已完成。");
+      return message(daily ? "今天已练完所有可用的行测题。" : "当前范围已没有可练习的题目。");
     }
     const round = rows.map((q,i) => paper ? {...q,paper_id:paper.id} : {...q,position:i+1});
-    const freshRound = scope.adaptive || scope.fromHistory;
+    const freshRound = !!scope.training || scope.fromHistory;
     if (freshRound) {
       for (const q of round) q.last_correct = q.result?.correct ?? null;
     }
@@ -348,7 +302,7 @@ function openPractice(scope, pages = [0], paging = false) {
     pause();
     roundRecovery.save();
     selection = {...scope, freshRound, checkpoint:roundRecovery.begin(scope),
-      day:scope.day || todayCN(), region:scope.region ?? (scope.daily ? "" : province)};
+      day:scope.day || todayCN(), region:scope.region ?? (daily ? "" : province)};
     cursors = pages;
     $("batches").hidden = paper || (!rows.at(-1).has_more && pages.length===1);
     $("earlier").disabled = pages.length===1;
@@ -360,11 +314,7 @@ function openPractice(scope, pages = [0], paging = false) {
       [province || "全国", category || "我的复习", `${rows.length} 题`].join(" / ");
     $("title").textContent = scope.random ? "行测随机练习" : paper?.title || point || category || (review === "wrong" ? "错题本" : "我的收藏");
     if (scope.random) $("origin").textContent = drawLabel(scope.random,rows.length);
-    if (scope.adaptive) {
-      $("title").textContent = scope.daily ? "今日行测计划" : "行测自适应训练";
-      if (scope.daily && selection.day !== todayCN()) $("title").textContent = `${selection.day} 行测计划`;
-      $("origin").textContent = `${selection.region || "全国"} / 本轮 ${rows.length} 题`;
-    }
+    if (scope.training) choiceTraining.heading(selection, rows.length);
     if (scope.fromHistory) {
       $("title").textContent = "行测错题重练";
       $("origin").textContent = `${$("historyDay").value || "全部日期"} / 本轮 ${rows.length} 题`;
@@ -634,8 +584,8 @@ function renderQuestion(n, scroll = false) {
   tick();
   $("position").textContent = `第 ${q.position} 题`;
   $("topic").textContent = `${q.category} · ${q.knowledge_point}`;
-  $("planReason").hidden = !selection.adaptive;
-  $("planReason").textContent = planReasons[q.reason] || "";
+  $("planReason").hidden = !selection.training;
+  $("planReason").textContent = choiceTraining.reasons[q.reason] || "";
   $("star").setAttribute("aria-pressed", q.favorite);
   $("star").title = q.favorite ? "取消收藏" : "收藏此题";
   $("star").setAttribute("aria-label", $("star").title);

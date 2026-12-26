@@ -114,6 +114,10 @@ input{display:block;margin:8px 0 20px;height:46px}
 .entry,.paper-link{padding:17px 4px;gap:12px}
 .entry:disabled{color:var(--muted)}
 #reviewWrong>svg:first-child{color:var(--red)}
+#consolidate>svg:first-child{color:var(--ink)}
+#consolidate>span:first-of-type{font:inherit;color:inherit;margin-left:0;white-space:normal}
+#consolidate:disabled>svg:last-child{visibility:hidden}
+#consolidate:not(:disabled) #dueCount{color:var(--ink);font-weight:600}
 #reviewSaved>svg:first-child{color:#b17620}
 .paper-link>svg:first-child{color:var(--ink)}
 .paper-link>svg:last-child{margin-left:auto}

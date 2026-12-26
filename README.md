@@ -39,7 +39,7 @@ DLT/
 | 大乐透预测、留档和通知 | [modules/dlt](modules/dlt/) | `/dlt/` |
 | 黄金行情、日线和推送 | [modules/gold](modules/gold/) | `/gold/` |
 | 流词账号、词书和复习 | [modules/fluxword](modules/fluxword/) | `/flux-word/` |
-| 知岸行测与申论、备考计划、本机续练、七日复盘与错题重练 | [modules/fluxexam](modules/fluxexam/) | `/flux-exam/` |
+| 知岸行测与申论、备考计划、本机续练、七日复盘、错题重练与隔日巩固 | [modules/fluxexam](modules/fluxexam/) | `/flux-exam/` |
 
 每个模块按需设置 `backend/`、`web/`、`scripts/`、`tests/`、`docs/`。站点入口是 `main.py`，共用服务在 [server](server/)，全站数据库迁移按编号放在 [deploy/sql](deploy/sql/)。
 
@@ -61,7 +61,7 @@ DLT/
 
 首页知岸卡片中带下划线的行测、申论进度可直达当天练习。行测优先接着做当日未完成的计划，跳过当天已在其他练习中做过的题目。申论优先打开当天还未提交的云端草稿。
 
-行测随机刷题、自适应训练和每日行测支持[本机续练](modules/fluxexam/docs/fluxexam.md#行测本机续练)。在同一浏览器登录原账号后，从行测题库选择未完成的练习即可接着做。换设备仍可在答题记录中查看已提交的作答。
+行测错题订正后，从次日起可在「我的复习」中做[隔日巩固](modules/fluxexam/docs/fluxexam.md#隔日巩固)。随机刷题、自适应训练、隔日巩固和每日行测支持[本机续练](modules/fluxexam/docs/fluxexam.md#行测本机续练)。在同一浏览器登录原账号后，从行测题库选择未完成的练习即可接着做。换设备仍可在答题记录中查看已提交的作答。
 
 FluxWord 卡片和拼写答案支持浏览器朗读，可选美式/英式，已有例句可单独朗读；无需 OSS 或语音密钥，详见 [发音说明](modules/fluxword/docs/fluxword-pronunciation.md)。
 

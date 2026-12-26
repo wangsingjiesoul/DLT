@@ -151,6 +151,7 @@ async function checkDailyPractice(page) {
     assert.equal(await a.textContent('#savedCount'),'1 题');
     const b = await open(375);
     assert.equal(await b.textContent('#wrongCount'),'0 题');
+    assert(await b.isHidden('#consolidate'));
     assert.equal(await b.textContent('#savedCount'),'0 题');
     await b.locator('.subject-head').filter({hasText:'资料分析'}).click();
     await b.screenshot({path:'runtime/fluxexam-dev/catalog-mobile.png',fullPage:true});
@@ -185,6 +186,8 @@ async function checkDailyPractice(page) {
     await a.click('#back');
     await a.waitForSelector('#catalog:not([inert])');
     assert.equal(await a.textContent('#wrongCount'),'0 题');
+    assert.equal(await a.textContent('#dueCount'),'明日 1 题');
+    assert(await a.isDisabled('#consolidate'));
     await a.click('#records');
     await a.waitForSelector('#historyPage:not([inert])');
     assert(await a.isHidden('#retryMistakes'));

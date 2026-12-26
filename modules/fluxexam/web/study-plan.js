@@ -76,7 +76,7 @@ const studyPlan = (() => {
     if (!current) return;
     const {choiceGoal} = current.settings;
     const remaining = choiceGoal - current.choices;
-    const saved = remaining > 0 && roundRecovery.daily(current.today);
+    const saved = remaining > 0 && roundRecovery.forDay("daily", current.today);
     let action = `练 ${Math.min(20, remaining)} 题`;
     if (saved) action = saved.pending ? "核对提交" : "继续练习";
     goal(choices, current.choices, choiceGoal, action);
@@ -108,8 +108,8 @@ const studyPlan = (() => {
     if (busy || $("catalog").hidden || button.hidden || button.disabled) return;
     if (button === essays) return openEssay([current.nextEssay]);
     openPractice({
-      adaptive:true, daily:true, day:current.today, remaining:current.settings.choiceGoal - current.choices,
-      checkpoint:roundRecovery.daily(current.today)
+      training:"daily", day:current.today, remaining:current.settings.choiceGoal - current.choices,
+      checkpoint:roundRecovery.forDay("daily", current.today)
     });
   }
 
@@ -207,14 +207,22 @@ const studyPlan = (() => {
   choices.onclick = () => refresh(choices);
   essays.onclick = () => refresh(essays);
   const visible = () => !document.hidden && !$("catalog").hidden;
+  function refreshCatalog() {
+    if (!visible() || dialog.open || saving) return;
+    if (course === "choice" && current && current.today !== todayCN()) {
+      run(() => loadCatalog(province), true);
+    } else {
+      refresh();
+    }
+  }
   document.addEventListener("visibilitychange", () => {
-    if (visible()) refresh();
+    refreshCatalog();
   });
   window.addEventListener("pageshow", event => {
-    if (event.persisted && visible()) refresh();
+    if (event.persisted) refreshCatalog();
   });
   setInterval(() => {
-    if (visible() && current && current.today !== todayCN()) refresh();
+    if (current && current.today !== todayCN()) refreshCatalog();
   }, 30000);
   return {refresh, updateChoices};
 })();
