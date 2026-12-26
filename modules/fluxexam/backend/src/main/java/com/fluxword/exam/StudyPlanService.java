@@ -9,6 +9,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 
 @Service
 public class StudyPlanService {
@@ -17,7 +18,9 @@ public class StudyPlanService {
 
     public record Settings(LocalDate examDate, Integer choiceGoal, Integer essayGoal, Long version) {}
     public record Essay(long id, int position, String category) {}
-    public record Plan(Settings settings, LocalDate today, Long daysLeft, int choices, int essays, Essay nextEssay) {}
+    public record DailyActivity(LocalDate day, int choices, int essays) {}
+    public record Plan(Settings settings, LocalDate today, Long daysLeft, int choices, int essays,
+                       Essay nextEssay, List<DailyActivity> recent) {}
 
     public StudyPlanService(JdbcTemplate db) {
         this.db = db;
@@ -32,35 +35,50 @@ public class StudyPlanService {
             .stream().findFirst().orElse(new Settings(null, 0, 0, 0L));
     }
 
+    private List<DailyActivity> recentActivity(long userId, LocalDate today) {
+        LocalDate first = today.minusDays(6);
+        var start = first.atStartOfDay(BEIJING).toOffsetDateTime();
+        var end = today.plusDays(1).atStartOfDay(BEIJING).toOffsetDateTime();
+        // A shared question can remain visible through another edition after a paper is retired.
+        return db.query("""
+            WITH days AS (
+                SELECT ?::date + n AS day FROM generate_series(0,6) AS n
+            ), choices AS (
+                SELECT (a.created_at AT TIME ZONE 'Asia/Shanghai')::date AS day, count(DISTINCT a.question_id) AS total
+                FROM fluxexam_attempts a
+                WHERE a.user_id=? AND a.created_at>=? AND a.created_at<? AND EXISTS (
+                    SELECT 1 FROM fluxexam_paper_questions pq
+                    JOIN fluxexam_papers p ON p.id=pq.paper_id
+                    JOIN fluxexam_sources s ON s.id=p.source_id
+                    WHERE pq.question_id=a.question_id AND p.published
+                      AND (s.owner_id IS NULL OR s.owner_id=a.user_id)
+                )
+                GROUP BY 1
+            ), essays AS (
+                SELECT (a.created_at AT TIME ZONE 'Asia/Shanghai')::date AS day, count(DISTINCT a.question_id) AS total
+                FROM fluxexam_essay_attempts a
+                JOIN fluxexam_essay_questions q ON q.id=a.question_id
+                JOIN fluxexam_essay_papers p ON p.id=q.paper_id
+                WHERE a.user_id=? AND p.owner_id=a.user_id AND p.published
+                  AND a.created_at>=? AND a.created_at<?
+                GROUP BY 1
+            )
+            SELECT day, coalesce(choices.total,0) AS choices, coalesce(essays.total,0) AS essays
+            FROM days LEFT JOIN choices USING(day) LEFT JOIN essays USING(day) ORDER BY day
+            """, (row, i) -> new DailyActivity(row.getObject("day", LocalDate.class),
+                row.getInt("choices"), row.getInt("essays")), first, userId, start, end, userId, start, end);
+    }
+
     @Transactional(readOnly = true)
     public Plan read(long userId) {
         Settings settings = settings(userId);
         LocalDate today = LocalDate.now(BEIJING);
-        var start = today.atStartOfDay(BEIJING).toOffsetDateTime();
-        var end = today.plusDays(1).atStartOfDay(BEIJING).toOffsetDateTime();
         Long daysLeft = settings.examDate() == null ? null : ChronoUnit.DAYS.between(today, settings.examDate());
-        // A shared question can remain visible through another edition after a paper is retired.
-        int choices = db.queryForObject("""
-            SELECT count(DISTINCT a.question_id)
-            FROM fluxexam_attempts a
-            WHERE a.user_id=? AND a.created_at>=? AND a.created_at<? AND EXISTS (
-                SELECT 1 FROM fluxexam_paper_questions pq
-                JOIN fluxexam_papers p ON p.id=pq.paper_id
-                JOIN fluxexam_sources s ON s.id=p.source_id
-                WHERE pq.question_id=a.question_id AND p.published
-                  AND (s.owner_id IS NULL OR s.owner_id=a.user_id)
-            )
-            """, Integer.class, userId, start, end);
-        int essays = db.queryForObject("""
-            SELECT count(DISTINCT a.question_id)
-            FROM fluxexam_essay_attempts a
-            JOIN fluxexam_essay_questions q ON q.id=a.question_id
-            JOIN fluxexam_essay_papers p ON p.id=q.paper_id
-            WHERE a.user_id=? AND p.owner_id=a.user_id AND p.published
-              AND a.created_at>=? AND a.created_at<?
-            """, Integer.class, userId, start, end);
+        List<DailyActivity> recent = recentActivity(userId, today);
+        DailyActivity progress = recent.getLast();
         Essay next = null;
-        if (essays < settings.essayGoal()) {
+        if (progress.essays() < settings.essayGoal()) {
+            var start = today.atStartOfDay(BEIJING).toOffsetDateTime();
             next = db.query("""
                 SELECT q.id,q.position,q.category
                 FROM fluxexam_essay_papers p JOIN fluxexam_essay_questions q ON q.paper_id=p.id
@@ -75,7 +93,7 @@ public class StudyPlanService {
                 """, (row, i) -> new Essay(row.getLong("id"), row.getInt("position"), row.getString("category")),
                 userId, start).stream().findFirst().orElse(null);
         }
-        return new Plan(settings, today, daysLeft, choices, essays, next);
+        return new Plan(settings, today, daysLeft, progress.choices(), progress.essays(), next, recent);
     }
 
     @Transactional

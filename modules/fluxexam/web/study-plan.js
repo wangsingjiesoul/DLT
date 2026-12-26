@@ -6,6 +6,7 @@ const studyPlan = (() => {
   const edit = $("editPlan");
   const choices = $("dailyChoices");
   const essays = $("dailyEssays");
+  const activity = $("recentActivity");
   const error = $("planError");
   let current;
   let revision = 0;
@@ -27,6 +28,49 @@ const studyPlan = (() => {
     else label.textContent = action + " ›";
   }
 
+  function activityCell(day, subject, count) {
+    const cell = document.createElement("td");
+    if (!count) {
+      cell.textContent = "0";
+      return cell;
+    }
+    const button = document.createElement("button");
+    const name = subject === "choice" ? "行测" : "申论";
+    button.textContent = count;
+    button.setAttribute("aria-label", `查看 ${day} ${name} ${count} 题的作答记录`);
+    button.onclick = () => openRecords(subject, day);
+    cell.append(button);
+    return cell;
+  }
+
+  function showActivity({recent, today}) {
+    activity.hidden = !recent?.length;
+    if (activity.hidden) return;
+    const activeDays = recent.filter(row => row.choices || row.essays).length;
+    const choiceCount = recent.reduce((total, row) => total + row.choices, 0);
+    const essayCount = recent.reduce((total, row) => total + row.essays, 0);
+    $("recentTotals").textContent = `练习 ${activeDays} 天 · 行测 ${choiceCount} 题 · 申论 ${essayCount} 题`;
+    const dates = $("recentDates");
+    const choiceRow = $("recentChoices");
+    const essayRow = $("recentEssays");
+    for (const row of [dates, choiceRow, essayRow]) row.replaceChildren(row.firstElementChild);
+    for (const {day, choices, essays} of recent) {
+      const header = document.createElement("th");
+      header.scope = "col";
+      header.title = day;
+      if (day === today) {
+        header.textContent = "今天";
+      } else {
+        const month = document.createElement("span");
+        month.textContent = Number(day.slice(5, 7)) + "/";
+        header.append(month, String(Number(day.slice(8))));
+      }
+      dates.append(header);
+      choiceRow.append(activityCell(day, "choice", choices));
+      essayRow.append(activityCell(day, "essay", essays));
+    }
+  }
+
   function show(plan) {
     current = plan;
     const {examDate, choiceGoal, essayGoal} = plan.settings;
@@ -44,6 +88,7 @@ const studyPlan = (() => {
     $("planHint").textContent = `今日已做行测 ${plan.choices} 题，提交申论 ${plan.essays} 题`;
     goal(choices, plan.choices, choiceGoal, `练 ${Math.min(20, choiceGoal - plan.choices)} 题`);
     goal(essays, plan.essays, essayGoal, "去作答", !!plan.nextEssay);
+    showActivity(plan);
     edit.textContent = examDate || hasGoals ? "调整计划" : "设置计划";
     panel.hidden = false;
   }
@@ -59,7 +104,7 @@ const studyPlan = (() => {
       current = null;
       $("countdown").textContent = "今日计划";
       $("targetDate").textContent = "";
-      choices.hidden = essays.hidden = true;
+      choices.hidden = essays.hidden = activity.hidden = true;
       $("planHint").hidden = false;
       $("planHint").textContent = "计划暂时无法读取，仍可正常练习。";
       edit.textContent = "重新加载";

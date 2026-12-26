@@ -238,16 +238,19 @@ async function records(more=false) {
   historyCursor=result.rows.at(-1)?.id || 0;
   $("moreHistory").hidden=!result.more;
 }
-$("records").onclick=()=>run(async()=>{
-  $("historySubject").value=course;
-  $("historyDay").value=todayCN();
-  await records();
-  homeScroll=window.scrollY;
-  history.pushState({practice:true},"",location.pathname);
-  $("catalog").hidden=true;
-  $("historyPage").hidden=false;
-  window.scrollTo(0,0);
-});
+function openRecords(subject, day) {
+  return run(async () => {
+    $("historySubject").value = subject;
+    $("historyDay").value = day;
+    await records();
+    homeScroll = window.scrollY;
+    history.pushState({practice:true}, "", location.pathname);
+    $("catalog").hidden = true;
+    $("historyPage").hidden = false;
+    window.scrollTo(0, 0);
+  });
+}
+$("records").onclick = () => openRecords(course, todayCN());
 $("historySubject").onchange=$("historyDay").onchange=()=>run(()=>records());
 $("allDays").onclick=()=>{ $("historyDay").value=""; run(()=>records()); };
 $("moreHistory").onclick=()=>run(()=>records(true));

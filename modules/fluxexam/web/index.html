@@ -58,6 +58,17 @@
           </button>
         </div>
         <button id="editPlan" aria-haspopup="dialog">设置计划</button>
+        <details id="recentActivity" hidden>
+          <summary>近 7 天<span id="recentTotals"></span></summary>
+          <table aria-label="近七天每日练习题数">
+            <thead><tr id="recentDates"><th scope="col">日期</th></tr></thead>
+            <tbody>
+              <tr id="recentChoices"><th scope="row">行测</th></tr>
+              <tr id="recentEssays"><th scope="row">申论</th></tr>
+            </tbody>
+          </table>
+          <p>按北京时间逐日去重，点击题数查看每次作答。</p>
+        </details>
       </section>
       <div class="course-bar">
         <nav aria-label="考试科目">

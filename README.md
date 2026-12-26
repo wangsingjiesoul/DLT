@@ -39,7 +39,7 @@ DLT/
 | 大乐透预测、留档和通知 | [modules/dlt](modules/dlt/) | `/dlt/` |
 | 黄金行情、日线和推送 | [modules/gold](modules/gold/) | `/gold/` |
 | 流词账号、词书和复习 | [modules/fluxword](modules/fluxword/) | `/flux-word/` |
-| 知岸行测、申论和备考计划 | [modules/fluxexam](modules/fluxexam/) | `/flux-exam/` |
+| 知岸行测、申论、备考计划与七日复盘 | [modules/fluxexam](modules/fluxexam/) | `/flux-exam/` |
 
 每个模块按需设置 `backend/`、`web/`、`scripts/`、`tests/`、`docs/`。站点入口是 `main.py`，共用服务在 [server](server/)，全站数据库迁移按编号放在 [deploy/sql](deploy/sql/)。
 
@@ -55,7 +55,9 @@ DLT/
 
 网页路由为 `/`、`/dlt/`、`/flux-word/`、`/gold/`、`/flux-exam/`。流词与知岸 API 由 Nginx 转发到同一个 Java 服务。
 
-首页「今日概览」展示最近开奖及首版留档核对状态、Au99.99 最近交易日收盘价和较前收涨跌幅。登录学习账号后还能查看流词当日目标、释义与拼写待练量、知岸行测进度和错题数。统计按北京时间和已同步记录计算。知岸支持考试倒计时、行测与申论每日计划。点击计划进度可以继续练习。已完成 023 的站点需在学习库执行 `deploy/sql/024_fluxexam_study_plans.sql`，再更新两个服务。
+首页「今日概览」展示最近开奖及首版留档核对状态、Au99.99 最近交易日收盘价和较前收涨跌幅。登录学习账号后还能查看流词当日目标、释义与拼写待练量、知岸行测进度和错题数。统计按北京时间和已同步记录计算。
+
+知岸支持考试倒计时、行测与申论每日计划。点击计划进度可以继续练习，展开「近 7 天」并点击题数可按日期和科目复盘。已完成 023 的站点需在学习库执行 `deploy/sql/024_fluxexam_study_plans.sql`，再更新两个服务。
 
 FluxWord 卡片和拼写答案支持浏览器朗读，可选美式/英式，已有例句可单独朗读；无需 OSS 或语音密钥，详见 [发音说明](modules/fluxword/docs/fluxword-pronunciation.md)。
 

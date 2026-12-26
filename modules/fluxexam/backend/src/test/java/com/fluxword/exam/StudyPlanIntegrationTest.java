@@ -72,7 +72,7 @@ class StudyPlanIntegrationTest {
         assertThat(plans.read(uid).essays()).isZero();
         assertThat(plans.read(uid).nextEssay().id()).isEqualTo(essay);
         var midnight = LocalDate.now(BEIJING).atStartOfDay(BEIJING).toOffsetDateTime();
-        for (int seconds : new int[]{-1,0,1}) {
+        for (int seconds : new int[]{-6*86400-1, -6*86400, -1, 0, 1, 86400}) {
             db.update("""
                 INSERT INTO fluxexam_attempts(user_id,event_id,paper_id,question_id,choice,correct,elapsed_ms,created_at)
                 SELECT ?,?,paper_id,question_id,'A',false,3000,? FROM fluxexam_paper_questions WHERE paper_id=?
@@ -88,5 +88,15 @@ class StudyPlanIntegrationTest {
         }
         assertThat(plans.read(uid).nextEssay()).isNull();
         assertThat(practice.adaptive(uid, "河南", 20, false)).hasSize(1);
+        var today = midnight.toLocalDate();
+        var recent = plans.read(uid).recent();
+        assertThat(recent).extracting(StudyPlanService.DailyActivity::day)
+                .containsExactlyElementsOf(today.minusDays(6).datesUntil(today.plusDays(1)).toList());
+        assertThat(recent).extracting(StudyPlanService.DailyActivity::choices).containsExactly(1,0,0,0,0,1,1);
+        assertThat(recent).extracting(StudyPlanService.DailyActivity::essays).containsExactly(1,0,0,0,0,1,1);
+        assertThat(plans.read(account()).recent()).allMatch(day -> day.choices()==0 && day.essays()==0);
+        db.update("UPDATE fluxexam_papers SET published=false WHERE id=?", paper);
+        assertThat(plans.read(uid).recent()).allMatch(day -> day.choices()==0);
+        assertThat(plans.read(uid).essays()).isOne();
     }
 }

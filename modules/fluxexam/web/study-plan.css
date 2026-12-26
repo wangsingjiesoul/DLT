@@ -2,7 +2,7 @@
   display: grid;
   grid-template-columns: minmax(155px, auto) 1fr auto;
   align-items: center;
-  gap: 28px;
+  gap: 12px 28px;
   margin-top: 24px;
   padding: 18px 24px;
   color: #f6f6e9;
@@ -28,6 +28,21 @@
 #editPlan { border: 1px solid #ffffff61; padding: 0 14px; font-size: 14px; }
 #studyPlan button:not(:disabled):hover { color: white; background: #ffffff18; }
 #studyPlan button:focus-visible { outline-color: #ffe2a8; outline-offset: 1px; }
+#recentActivity {
+  grid-column: 1/-1;
+  min-width: 0;
+  border-top: 1px solid #ffffff38;
+  color: #d2e5db;
+  font-size: 13px;
+}
+#recentActivity summary { cursor: pointer; padding: 12px 0 4px; color: #fff; }
+#recentActivity summary:focus-visible { outline: 2px solid #ffe2a8; }
+#recentTotals { margin-left: 16px; color: #d2e5db; }
+#recentActivity table { width: 100%; table-layout: fixed; text-align: center; border-spacing: 3px; margin: 8px 0; }
+#recentActivity th { padding: 4px 0; font-weight: 500; }
+#recentActivity thead th:last-child { color: #ffe2a8; }
+#recentActivity td { padding: 0; height: 40px; color: #b4ccc4; }
+#recentActivity button { width: 100%; padding: 0; background: #ffffff14; color: #ffe2a8; font-weight: 600; }
 #studyDialog { padding: 0; border: 0; color: inherit; width: min(440px, 94vw); border-radius: 12px; }
 #studyDialog::backdrop { background: #10282294; }
 .study-fields { padding: 22px 24px; }
@@ -45,5 +60,12 @@
   #dailyGoals { grid-column: 1/-1; gap: 8px; flex-wrap: wrap; }
   .daily-goal { min-width: min(100%, 210px); padding: 6px 0; }
   #countdown { font-size: 20px; }
+  #recentActivity { font-size: 12px; }
+  #recentTotals { margin-left: 8px; }
+  #recentActivity table { border-spacing: 1px 3px; }
   .study-fields { padding: 18px 16px; }
+}
+@media (max-width: 420px) {
+  #recentDates th span { display: none; }
+  #recentDates th[title]:not(:last-child)::after { content: "日"; }
 }
