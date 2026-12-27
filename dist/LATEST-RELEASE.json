@@ -2,6 +2,7 @@
   "date": "2026-12-27",
   "policy": "ai_seeded",
   "features": [
+    "fluxexam-resumable-trial-save-and-mock-recovery-with-question-shortcuts",
     "fluxexam-public-trial-and-shared-essays-with-account-isolation",
     "fluxexam-email-verification-operations-feedback-and-review-budget",
     "fluxexam-daily-challenge-timed-mock-and-score-card",
