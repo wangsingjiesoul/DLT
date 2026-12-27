@@ -16,7 +16,7 @@
   "modules/fluxexam/backend/src/test/java/com/fluxword/exam/SharedEssayIntegrationTest.java": "d1206001dbe7b547ccadf0bacbcc44db09f2e3230a33255c01ab10c9b62f1285",
   "modules/fluxexam/backend/src/test/java/com/fluxword/exam/StudyPlanIntegrationTest.java": "2296e29a00c2350cbd4e2ff4306514042ef7997e2f2b756f6afbe87761bfac52",
   "modules/fluxword/backend/src/main/java/com/fluxword/Application.java": "7f4bad4fa9391424d31bcffb653c82fd627118cc59db1863caf83385cbe455a7",
-  "modules/fluxword/backend/src/main/java/com/fluxword/config/SecurityConfig.java": "8423fd4378458c0d25384f29705b62031a6b2d66637a3342101aad410e36ef44",
+  "modules/fluxword/backend/src/main/java/com/fluxword/config/SecurityConfig.java": "668bce6c7b16d77d3004f3ca0960eb32fc83f8772bc61cb5241311f6ae591bae",
   "modules/fluxword/backend/src/main/java/com/fluxword/controller/AccountAccessController.java": "85a3bbbb132644ea9746e0c29c49bf6fad435be7a578a34f15f8c2ba0fc5ed27",
   "modules/fluxword/backend/src/main/java/com/fluxword/controller/AuthController.java": "eea59888c40d48858776d70eb52715bfe7ef1c5e7d0a9cf8e1028d229218f746",
   "modules/fluxword/backend/src/main/java/com/fluxword/controller/BookController.java": "fc851d6c998ee796dbcf050fd6e09cad1dbfe298d50201668abdd7e0bb92503f",

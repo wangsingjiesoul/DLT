@@ -1,6 +1,7 @@
 package com.fluxword.config;
 
 import com.fluxword.filter.AuthFilter;
+import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -47,6 +48,8 @@ public class SecurityConfig {
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .exceptionHandling(errors -> errors.authenticationEntryPoint((request, response, error) -> response.sendError(401)))
             .authorizeHttpRequests(auth -> auth
+                // Preserve the original HTTP status on Spring Boot's internal error dispatch.
+                .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 .requestMatchers("/api/exam/trial", "/api/auth/code", "/api/auth/reset", "/api/auth/login", "/api/auth/register", "/api/health", "/api/version").permitAll()
                 .anyRequest().authenticated()
             )
