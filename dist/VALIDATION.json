@@ -1,0 +1,15 @@
+{
+  "date": "2026-12-27",
+  "package": {
+    "file_count": 261,
+    "zip_tar_content_equal": true,
+    "current_source_bytes_verified": true,
+    "all_manifest_hashes_verified": true,
+    "private_value_scan_passed": true,
+    "no_live_env_or_runtime": true
+  },
+  "production": {
+    "deployed": false,
+    "notifications_sent": false
+  }
+}
