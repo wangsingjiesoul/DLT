@@ -72,7 +72,7 @@ class HistoryIntegrationTest {
         var session = mocks.start(owner, start);
         long id = (long) session.get("id");
         assertThat(mocks.start(owner, start)).containsEntry("id", id);
-        assertThat(mocks.recent(other)).isEmpty();
+        assertThat(mocks.recent(other, null)).isEmpty();
         var first = (java.util.Map<?, ?>) ((List<?>) session.get("rows")).getFirst();
         assertThat(first.get("answer")).isNull();
         assertThat(first.get("explanation")).isNull();
@@ -84,14 +84,34 @@ class HistoryIntegrationTest {
         assertThatThrownBy(() -> mocks.read(other, id))
                 .isInstanceOf(ResponseStatusException.class).hasMessageContaining("404");
         db.update("UPDATE fluxexam_mock_sessions SET deadline=now() WHERE id=?", id);
+        assertThat(mocks.recent(owner, false).getFirst()).containsEntry("correct", 1L);
         mocks.expire();
         var late = new MockController.Save(1, 1, "A", false, 2000, true);
         assertThat(mocks.save(owner, id, late)).containsEntry("done", true);
-        assertThat(mocks.recent(owner).getFirst()).containsEntry("correct", 1L).containsEntry("total", 2L);
+        assertThat(mocks.recent(owner, null).getFirst()).containsEntry("correct", 1L).containsEntry("total", 2L);
         var report = reports.report(owner);
         var summary = (java.util.Map<?, ?>) report.get("summary");
         assertThat(summary.get("choices")).isEqualTo(1L);
         assertThat(report.get("streak")).isEqualTo(1L);
+    }
+
+    @Test void dailyResultRemainsVisibleAfterTwentyFullMocks() {
+        var owner = new User();
+        owner.setId(account());
+        long paper = paper(owner.getId(), 1);
+        var options = new MockController.Start(false, paper, 15);
+        var finish = new MockController.Save(0, 1, "B", false, 900, true);
+        long challenge = (long) mocks.start(owner, options).get("id");
+        db.update("UPDATE fluxexam_mock_sessions SET challenge_day=current_date WHERE id=?", challenge);
+        mocks.save(owner, challenge, finish);
+        for (int i = 0; i < 20; i++) {
+            long id = (long) mocks.start(owner, options).get("id");
+            mocks.save(owner, id, finish);
+        }
+        assertThat(mocks.recent(owner, null)).hasSize(20);
+        assertThat(mocks.recent(owner, false)).hasSize(20).allSatisfy(row -> assertThat(row.get("challenge_day")).isNull());
+        assertThat(mocks.recent(owner, true)).singleElement().satisfies(row ->
+            assertThat(row).containsEntry("id", challenge).containsEntry("correct", 1L));
     }
 
     @Test void earlyRepeatsDoNotAdvanceTheReviewCalendar() {

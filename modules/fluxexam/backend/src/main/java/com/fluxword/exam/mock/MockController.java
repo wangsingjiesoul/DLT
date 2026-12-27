@@ -28,8 +28,24 @@ public class MockController {
         return new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
 
+    private void finishStale(long uid) {
+        // Release an expired or withdrawn paper before looking for a resumable session.
+        var stale=db.queryForList("""
+            SELECT s.id FROM fluxexam_mock_sessions s
+            WHERE s.user_id=? AND s.finished_at IS NULL AND (s.deadline<=clock_timestamp() OR NOT EXISTS (
+                SELECT FROM fluxexam_mock_answers a JOIN fluxexam_papers p ON p.id=a.paper_id
+                JOIN fluxexam_sources src ON p.source_id=src.id
+                WHERE a.session_id=s.id AND p.published AND (src.owner_id IS NULL OR src.owner_id=s.user_id)))
+            ORDER BY s.id FOR UPDATE
+            """,Long.class,uid);
+        stale.forEach(this::finish);
+    }
+
+    @Transactional
     @GetMapping
-    public List<Map<String,Object>> recent(@RequestAttribute("user") User user) {
+    public List<Map<String,Object>> recent(@RequestAttribute("user") User user,
+                                            @RequestParam(required=false) Boolean challenge) {
+        finishStale(user.getId());
         return db.queryForList("""
             SELECT s.id,s.title,s.challenge_day,s.finished_at,s.started_at,s.deadline,
                 count(*) AS total,count(a.choice) AS answered,
@@ -38,8 +54,9 @@ public class MockController {
             JOIN fluxexam_questions q ON q.id=a.question_id
             JOIN fluxexam_papers p ON a.paper_id=p.id JOIN fluxexam_sources src ON src.id=p.source_id
             WHERE s.user_id=? AND p.published AND (src.owner_id IS NULL OR src.owner_id=s.user_id)
-            GROUP BY s.id ORDER BY s.finished_at IS NULL DESC,s.id DESC LIMIT 20
-            """,user.getId());
+              AND (?::boolean IS NULL OR (s.challenge_day IS NOT NULL)=?)
+            GROUP BY s.id ORDER BY s.finished_at DESC NULLS FIRST,s.id DESC LIMIT 20
+            """,user.getId(),challenge,challenge);
     }
 
     @Transactional
@@ -48,16 +65,7 @@ public class MockController {
         long uid=user.getId();
         db.queryForList("SELECT pg_advisory_xact_lock(hashtextextended('mock:'||?::text,0))",uid);
         LocalDate day=options.challenge() ? LocalDate.now(BEIJING) : null;
-        // Release an expired or withdrawn paper before looking for a resumable session.
-        var stale=db.queryForList("""
-            SELECT s.id FROM fluxexam_mock_sessions s
-            WHERE s.user_id=? AND s.finished_at IS NULL AND (s.deadline<=clock_timestamp() OR NOT EXISTS (
-                SELECT FROM fluxexam_mock_answers a JOIN fluxexam_papers p ON p.id=a.paper_id
-                JOIN fluxexam_sources src ON p.source_id=src.id
-                WHERE a.session_id=s.id AND p.published AND (src.owner_id IS NULL OR src.owner_id=s.user_id)))
-            FOR UPDATE
-            """,Long.class,uid);
-        stale.forEach(this::finish);
+        finishStale(uid);
         var existing=db.queryForList("""
             SELECT id FROM fluxexam_mock_sessions WHERE user_id=? AND challenge_day IS NOT DISTINCT FROM ?::date
             AND (challenge_day IS NOT NULL OR finished_at IS NULL) FOR UPDATE
