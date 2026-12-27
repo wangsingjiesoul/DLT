@@ -294,8 +294,11 @@ const studyPlan = (() => {
   };
 
   // Another device may have finished the goal since the catalog was opened.
-  choices.onclick = () => refresh(choices);
-  essays.onclick = () => refresh(essays);
+  function start(subject) {
+    return refresh(subject === "essay" ? essays : choices);
+  }
+  choices.onclick = () => start("choice");
+  essays.onclick = () => start("essay");
   const visible = () => !document.hidden && !$("catalog").hidden;
   function refreshCatalog() {
     if (!visible() || dialog.open || saving) return;
@@ -323,5 +326,5 @@ const studyPlan = (() => {
     const day = $("catalog").hidden ? progressDay : current?.today;
     if (day && day !== todayCN()) refreshVisible();
   }, 30000);
-  return {refresh, updateChoices, roundResult, essayResult, readProgress, noMoreChoices};
+  return {refresh, start, updateChoices, roundResult, essayResult, readProgress, noMoreChoices};
 })();

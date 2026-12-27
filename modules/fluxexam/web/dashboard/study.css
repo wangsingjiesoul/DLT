@@ -50,3 +50,15 @@
   #sheetBody .mock-jumps button{padding:0 9px;font-size:13px}
   .mock-jumps{gap:5px}
 }
+
+.route-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.route-fields :is(input,select){margin:0;height:44px}
+.route-fields label:last-child,.route-fields label:first-child:has(+ label[hidden]){grid-column:1/-1}
+.route-preview{display:grid;gap:6px;padding:18px;border-radius:12px;color:#154f44;background:#eef5ef}
+.route-preview span,.route-preview small{font-size:14px;color:#44665d}
+.route-preview strong{font-size:21px;line-height:1.5;font-variant-numeric:tabular-nums}
+@media(max-width:375px){
+  .route-fields{gap:12px 8px}
+  .route-preview{padding:14px}
+  .route-preview strong{font-size:18px}
+}

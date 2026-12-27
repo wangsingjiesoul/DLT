@@ -43,7 +43,7 @@ DLT/
 | 流词账号、词书和复习 | [modules/fluxword](modules/fluxword/) | `/flux-word/` |
 | 知岸公开试练、运营管理、个人中心、行测与申论、备考路线、每日挑战、限时模考、学习报告、本机续练、订正与间隔巩固 | [modules/fluxexam](modules/fluxexam/) | `/flux-exam/` |
 
-知岸的[模考与每日挑战](modules/fluxexam/web/mock/)由[模考服务](modules/fluxexam/backend/src/main/java/com/fluxword/exam/mock/)计时和交卷。[备考路线与学习报告](modules/fluxexam/web/dashboard/)由[学习统计](modules/fluxexam/backend/src/main/java/com/fluxword/exam/statistics/)提供个人数据。
+知岸的[模考与每日挑战](modules/fluxexam/web/mock/)由[模考服务](modules/fluxexam/backend/src/main/java/com/fluxword/exam/mock/)计时和交卷。[备考路线与学习报告](modules/fluxexam/web/dashboard/)分别由[路线设置](modules/fluxexam/backend/src/main/java/com/fluxword/exam/StudyRouteController.java)和[学习统计](modules/fluxexam/backend/src/main/java/com/fluxword/exam/statistics/)提供个人数据。
 
 知岸新增 [公开首页样式](modules/fluxexam/web/landing/) 和 [账号与游客交互](modules/fluxexam/web/account/)，后端 [题库](modules/fluxexam/backend/src/main/java/com/fluxword/exam/catalog/) 管理试练接口。[运营页面](modules/fluxexam/web/admin/) 对应后端 [发布](modules/fluxexam/backend/src/main/java/com/fluxword/exam/admin/)、[反馈](modules/fluxexam/backend/src/main/java/com/fluxword/exam/feedback/) 与 [申论预算](modules/fluxexam/backend/src/main/java/com/fluxword/exam/essay/)。
 
@@ -63,7 +63,7 @@ DLT/
 
 首页「今日概览」展示最近开奖及首版留档核对状态、Au99.99 最近交易日收盘价和较前收涨跌幅。登录学习账号后还能查看流词当日目标、释义与拼写待练量、知岸行测进度和错题数。切回首页标签页时自动更新两张学习卡片，跨过北京时间零点后刷新全部概览。统计以已同步记录为准。
 
-知岸支持考试倒计时、行测与申论每日计划。在个人中心选择「备考路线」可按每天可用时间生成目标。点击计划进度可以继续练习，展开「近 7 天」可按天或整周复盘。「答题记录」支持单日、近 7 天、近 30 天和全部日期。行测有重复作答时，可对照时段内首次正确率与全部作答正确率。在「错题分布」选中考点后，点「重练错题」即可针对性练习。已完成 023 的站点需在学习库执行 `deploy/sql/024_fluxexam_study_plans.sql`，继续执行 `025_fluxexam_public.sql`、`026_fluxexam_accounts.sql`、`027_fluxexam_operations.sql` 和 `028_fluxexam_training.sql` 后更新两个服务。
+知岸支持考试倒计时、行测与申论每日计划。在个人中心选择「备考路线」可按每天可用时间和全国可练题量预览目标，应用后可直接开始今日练习。点击计划进度可以继续练习，展开「近 7 天」可按天或整周复盘。「答题记录」支持单日、近 7 天、近 30 天和全部日期。行测有重复作答时，可对照时段内首次正确率与全部作答正确率。在「错题分布」选中考点后，点「重练错题」即可针对性练习。已完成 023 的站点需在学习库执行 `deploy/sql/024_fluxexam_study_plans.sql`，继续执行 `025_fluxexam_public.sql`、`026_fluxexam_accounts.sql`、`027_fluxexam_operations.sql` 和 `028_fluxexam_training.sql` 后更新两个服务。
 
 首页知岸卡片中带下划线的行测、申论进度可直达当天练习。行测优先接着做当日未完成的计划，跳过当天已在其他练习中做过的题目。申论优先打开当天还未提交的云端草稿。
 

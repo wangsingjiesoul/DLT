@@ -156,11 +156,57 @@ async function check(browser, width) {
     await page.waitForSelector(".report-topics");
     await snapshot("report");
     await click("备考路线");
-    await page.fill("#sheetBody input[type=number]", "60");
+    const minutes = page.locator("#sheetBody input[type=number]");
+    const expectGoals = (choices, essays) =>
+      page.getByText("行测 " + choices + " 题 · 申论 " + essays + " 题", {exact:true}).waitFor();
+    await minutes.fill("4");
     await click("应用到每日计划");
-    await page.getByText("行测 11 题 · 申论 1 题", {exact:true}).waitFor();
-    await click("返回今日计划");
-    await page.waitForSelector("#dailyEssays");
+    await page.getByText("请输入 5 到 480 之间的整数").waitFor();
+    await minutes.fill("44");
+    await expectGoals(12, 0);
+    await minutes.fill("45");
+    await expectGoals(6, 1);
+    await page.getByLabel("备考阶段").selectOption("进阶");
+    await expectGoals(10, 1);
+    await page.getByLabel("备考阶段").selectOption("入门");
+    await minutes.fill("90");
+    await expectGoals(12, 1);
+    await page.getByText(/题库目前有 12 题/).waitFor();
+    await snapshot("route");
+    const another = await context.newPage();
+    try {
+      await another.goto(base);
+      await another.getByRole("button", {name:"学习报告"}).click();
+      await another.getByRole("button", {name:"备考路线"}).click();
+      await another.getByLabel("目标考试").selectOption("国考");
+      await another.locator("#sheetBody input[type=number]").fill("90");
+      await another.getByRole("button", {name:"应用到每日计划"}).click();
+      await another.getByText("每日计划已更新").waitFor();
+      await another.getByText("行测 12 题 · 申论 1 题", {exact:true}).waitFor();
+    } finally {
+      await another.close();
+    }
+    await click("应用到每日计划");
+    await page.getByText("计划或可练题量已更新。", {exact:false}).waitFor();
+    assert.equal(await minutes.inputValue(), "90");
+    assert.equal(await page.getByLabel("目标考试").inputValue(), "省考");
+    await click("重新载入路线");
+    await expectGoals(12, 1);
+    assert.equal(await page.getByLabel("目标考试").inputValue(), "国考");
+    await minutes.fill("60");
+    await expectGoals(11, 1);
+    await click("应用到每日计划");
+    await page.getByText("每日计划已更新").waitFor();
+    await expectGoals(11, 1);
+    await snapshot("route-saved");
+    const start = page.getByRole("button", {name:/开始今日行测/});
+    const left = Number((await start.textContent()).match(/\d+/)[0]);
+    assert(left >= 4 && left <= 6);
+    await start.click();
+    await page.waitForSelector("#workspace:not([inert])");
+    assert.equal(await page.textContent("#title"), "今日行测计划");
+    assert.equal(await page.textContent("#origin"), "全国 / 本轮 " + left + " 题");
+    await fits();
     assert.deepEqual(errors, []);
     console.log("OK", width, "trial recovery, mock retry, conflict, score, PNG, report and plan");
   } catch (error) {
