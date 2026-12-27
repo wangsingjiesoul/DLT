@@ -24,6 +24,7 @@ from scripts.release_manifest import INCREMENTAL_SQL, OPTIONAL_SQL, RELEASE_FILE
 
 RELEASE_NAME = "dlt-server"
 FEATURES = [
+    "fluxexam-daily-essay-local-draft-priority-and-home-receipt-recovery",
     "fluxexam-essay-local-draft-and-pending-submission-recovery-with-cloud-preview",
     "fluxexam-daily-capacity-and-answer-card-navigation-with-pending-recovery",
     "fluxexam-study-route-preview-with-visible-question-limits-and-conflict-recovery",

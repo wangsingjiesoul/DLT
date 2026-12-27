@@ -49,7 +49,7 @@ for (const button of document.querySelectorAll("[data-course]")) {
 
 function renderEssayCatalog() {
   const visible=essayRows.filter(row=>!province || province===row.province);
-  const local=essayDrafts.catalog();
+  const local=essayStorage.catalog(accountId);
   const pending=q=>local.get(q.id)===true;
   const draftLabel=q=>{
     if (pending(q)) return "提交待确认";
@@ -455,6 +455,7 @@ $("submitWriting").onclick=()=>run(async()=>{
   try {
     if(w.saving) await w.saving;
     if(w.conflict) throw new Error("请先解决草稿冲突");
+    if (!w.pending) w.updated=Date.now();
     w.pending ??= {eventId:crypto.randomUUID(),body:w.body,elapsedMs:w.elapsed,marks:w.marks,version:w.version};
     essayDrafts.remember(w);
     $("answerText").readOnly=true;

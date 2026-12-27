@@ -129,10 +129,16 @@ const dir='runtime/fluxexam-national/shenlun/';
     await ready('catalog');
     assert.match(await p.textContent('#summary'),/109 题/);
     await snap('catalog');
+    await click('#editPlan');
+    await p.fill('#essayGoal','1');
+    await click('#saveStudy');
+    await p.waitForSelector('#dailyEssays:enabled');
     await p.selectOption('#year','2026');
     await p.locator('.paper-link').filter({hasText:'市级卷'}).first().click();
     await ready('writing');
     const answer='本地测试 '+Date.now();
+    const submittedId=await p.evaluate(()=>writing.id);
+    const otherId=await p.evaluate(()=>essayRows.find(q=>q.id!==writing.id).id);
     await p.fill('#answerText',answer);
     while (await p.locator('#passage mark').count()) await click('#unmark');
     await p.evaluate(()=>{
@@ -196,6 +202,27 @@ const dir='runtime/fluxexam-national/shenlun/';
     assert.equal(await p.textContent('#submitWriting'),'重试提交');
     assert(await p.locator('#passage mark').count()>0);
 
+    // The acknowledged server write already filled the goal. Both daily shortcuts must still work.
+    await click('#essayBack');
+    await ready('catalog');
+    await p.locator('#dailyEssays:enabled').filter({hasText:'核对提交'}).click();
+    await ready('writing');
+    assert.equal(await p.inputValue('#answerText'),answer);
+    await p.route('**/api/history/overview',r=>r.fulfill({json:{draw:null}}));
+    await p.route('**/api/gold/history?*',r=>r.fulfill({json:{items:[]}}));
+    await p.setViewportSize({width:320,height:700});
+    await p.goto('http://127.0.0.1:8037/');
+    const shortcut=p.locator('#exam-brief a[href$="#daily-essay"]');
+    await shortcut.waitFor();
+    assert.match(await shortcut.textContent(),/申论 1 \/ 1 核对提交/);
+    await fits();
+    await shortcut.click();
+    await ready('writing');
+    assert.equal(await p.inputValue('#answerText'),answer);
+    assert.equal(await p.textContent('#submitWriting'),'重试提交');
+    await p.setViewportSize({width:1366,height:900});
+
+    assert.equal(await p.getAttribute('[data-course=essay]','aria-pressed'),'true');
     // Once confirmed, only the review request should be retried.
     await p.route('**/exam/history/essay/*',route=>route.abort(),{times:1});
     await click('#submitWriting');
@@ -214,6 +241,8 @@ const dir='runtime/fluxexam-national/shenlun/';
     assert.equal(reviews.length,2);
     assert(reviews[0].endsWith('/'+accepted.attempt));
     assert.equal(reviews[0],reviews[1]);
+    await p.locator('#essayProgress').filter({hasText:'已完成'}).waitFor();
+    assert(await p.isHidden('#continueEssay'));
 
     // A failed save must remain reachable even when the server has no draft body.
     await click('#rewrite');
@@ -227,12 +256,11 @@ const dir='runtime/fluxexam-national/shenlun/';
     await ready('writing');
     assert.equal(await localBody(),draft);
     // Even a valid local copy from a different account must not appear in this list.
-    const foreignKey=await p.evaluate(()=>{
-      const other=essayRows.find(q=>q.id!==writing.id);
-      const key="fluxexam:essay:other:"+other.id;
+    const foreignKey=await p.evaluate(id=>{
+      const key="fluxexam:essay:other:"+id;
       localStorage.setItem(key,localStorage.getItem("fluxexam:essay:"+accountId+":"+writing.id));
       return key;
-    });
+    },otherId);
     await reopenDraft('本机草稿');
     assert.equal(await p.locator('#draftList button').count(),1);
     await p.evaluate(key=>localStorage.removeItem(key),foreignKey);
@@ -342,8 +370,40 @@ const dir='runtime/fluxexam-national/shenlun/';
     await ready('catalog');
     await p.setViewportSize({width:320,height:700});
     await fits();
+    // A later edit to today's submitted question must not displace a still-unfinished draft.
+    const unsent=await p.evaluate(async submittedId=>{
+      const {settings}=await api('exam/plan');
+      await api('exam/plan',{...settings,essayGoal:2},'PUT');
+      const id=essayRows.at(-1).id;
+      const save=(question,updated,body)=>localStorage.setItem('fluxexam:essay:'+accountId+':'+question,
+        JSON.stringify({body,version:0,marks:[],elapsed_ms:61000,updated}));
+      save(essayRows.at(-2).id,1,'前一份草稿');
+      save(id,2,'最近的未交卷草稿');
+      save(submittedId,3,'今天已提交的题目');
+      return id;
+    },submittedId);
+    await p.reload();
+    await ready('catalog');
+    await p.locator('#dailyEssays:enabled').filter({hasText:'继续写作'}).click();
+    await ready('writing');
+    assert.equal(await p.evaluate(()=>writing.id),unsent);
+    assert.equal(await p.inputValue('#answerText'),'最近的未交卷草稿');
+    assert.match(await p.textContent('#essayClock'),/^01:/);
+    await fits();
+
+    // Continue after a goal change on another device, preserving the remaining draft.
+    await p.evaluate(async()=>{
+      const {settings}=await api('exam/plan');
+      await api('exam/plan',{...settings,essayGoal:3},'PUT');
+    });
+    await click('#submitWriting');
+    await p.locator('#essayProgress').filter({hasText:'2 / 3'}).waitFor();
+    await click('#continueEssay');
+    await ready('writing');
+    assert.equal(await p.inputValue('#answerText'),'前一份草稿');
+    await fits();
     assert.deepEqual(errors,[]);
-    console.log('OK: multi-region draw, single and last return, timing, offline draft, conflict, marks, pending submission, history, mobile');
+    console.log('OK: multi-region draw, single and last return, timing, offline draft, conflict, marks, pending submission, home and daily essay recovery, history, mobile');
   } catch(error) {
     await snap('failed');
     console.log('notice',await p.textContent('#notice'));

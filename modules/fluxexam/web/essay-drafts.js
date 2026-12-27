@@ -1,49 +1,7 @@
 "use strict";
 
 const essayDrafts = (() => {
-  const draftKey = id => "fluxexam:essay:" + accountId + ":" + id;
-  const eventPattern = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
-
-  function sameMarks(a, b) {
-    return Array.isArray(b) && a.length === b.length && a.every((mark, i) =>
-      ["material","start","end"].every(k => mark[k] === b[i]?.[k]));
-  }
-
-  function readLocalDraft(id) {
-    let raw;
-    try {
-      raw = localStorage.getItem(draftKey(id));
-      if (!raw) return null;
-      const draft = JSON.parse(raw);
-      if (typeof draft.body !== "string" || !Array.isArray(draft.marks) ||
-          !Number.isSafeInteger(draft.version) || !Number.isFinite(draft.elapsed_ms) ||
-          draft.marks.some(m => !m || !Number.isInteger(m.material) ||
-            !Number.isInteger(m.start) || !Number.isInteger(m.end))) return {raw};
-      // A damaged retry record must never turn into a normal draft POST with no event ID.
-      const pending = draft.pending;
-      if (pending && (!eventPattern.test(pending.eventId) || pending.body !== draft.body ||
-          !Number.isSafeInteger(pending.version) || pending.elapsedMs !== draft.elapsed_ms ||
-          !sameMarks(draft.marks, pending.marks))) draft.pending = null;
-      return {...draft, raw};
-    } catch {
-      return {raw};
-    }
-  }
-
-  function catalog() {
-    const drafts = new Map();
-    if (!accountId) return drafts;
-    const prefix = draftKey("");
-    try {
-      for (const key of Object.keys(localStorage)) {
-        if (!key.startsWith(prefix)) continue;
-        const id = Number(key.slice(prefix.length));
-        const draft = readLocalDraft(id);
-        if (draft?.body != null) drafts.set(id, !!draft.pending);
-      }
-    } catch {}
-    return drafts;
-  }
+  const draftKey = id => essayStorage.draftKey(accountId, id);
 
   function remember(w) {
     if (!w || w.submitted || !accountId) return;
@@ -55,7 +13,8 @@ const essayDrafts = (() => {
         return;
       }
       const raw = JSON.stringify({
-        version:w.version, body:w.body, marks:w.marks, elapsed_ms:elapsedWriting(w), pending:w.pending
+        version:w.version, body:w.body, marks:w.marks, elapsed_ms:elapsedWriting(w),
+        pending:w.pending, updated:w.updated
       });
       localStorage.setItem(key, raw);
       w.localRaw = raw;
@@ -77,7 +36,7 @@ const essayDrafts = (() => {
 
   function confirmed(w) {
     // Another tab may already have started a new draft for this question.
-    const local = readLocalDraft(w.id);
+    const local = essayStorage.read(accountId, w.id);
     if (local?.pending?.eventId === w.pending.eventId) {
       forgetDraft({id:w.id, localRaw:local.raw});
     }
@@ -86,10 +45,10 @@ const essayDrafts = (() => {
   function restore(w, cloud) {
     $("conflict").hidden = true;
     $("readCloud").disabled = false;
-    const local = readLocalDraft(w.id);
+    const local = essayStorage.read(accountId, w.id);
     w.localRaw = local?.raw ?? null;
     if (local?.body == null) return;
-    const same = local.body === w.body && sameMarks(w.marks, local.marks);
+    const same = local.body === w.body && essayStorage.sameMarks(w.marks, local.marks);
     if (!local.pending && same && local.elapsed_ms <= w.elapsed) {
       forgetDraft(w);
       return;
@@ -101,6 +60,7 @@ const essayDrafts = (() => {
     w.body = local.body;
     w.marks = local.marks;
     w.elapsed = local.elapsed_ms;
+    w.updated = local.updated;
     w.pending = local.pending;
     w.dirty = true;
     if (w.conflict) {
@@ -178,6 +138,7 @@ const essayDrafts = (() => {
     w.body = $("answerText").value;
     w.dirty = true;
     w.change++;
+    w.updated = Date.now();
     wordCount();
     $("saveState").textContent = w.conflict ? "请先选择保留的版本" : "保存中…";
     remember(w);
@@ -215,5 +176,5 @@ const essayDrafts = (() => {
     await w.saving;
   }
 
-  return {catalog, restore, markDirty, remember, save, conflict, acceptCloud, confirmed};
+  return {restore, markDirty, remember, save, conflict, acceptCloud, confirmed};
 })();

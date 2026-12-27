@@ -13,7 +13,7 @@ ASSETS = {
         "landing/portal.css", "account/portal.js",
         "landing/river.png",
         "admin/operations.js", "mock/mock.js", "dashboard/report.js", "dashboard/study.css",
-        "app.js", "training.js", "essay-drafts.js", "choice-training.js", "history.js", "round-recovery.js", "study-plan.js",
+        "app.js", "training.js", "essay-storage.js", "essay-drafts.js", "choice-training.js", "history.js", "round-recovery.js", "study-plan.js",
         "style.css", "training.css", "study-plan.css", "icons.svg",
     ),
 }

@@ -763,6 +763,6 @@ if (!sessionToken) {
   document.querySelector(".account").hidden = false;
   window.addEventListener("DOMContentLoaded", () => run(async () => {
     $("username").textContent = JSON.parse(localStorage.getItem("fluxword_user") || "null")?.username || "学习账号";
-    await switchCourse("choice","河南");
+    await switchCourse(location.hash === "#daily-essay" ? "essay" : "choice","河南");
   }, true));
 }

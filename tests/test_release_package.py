@@ -91,7 +91,8 @@ class ReleasePackageTests(unittest.TestCase):
                 self.assertIn('022_fluxexam_national.sql', info['incremental_migrations'])
                 self.assertIn('023_fluxexam_essays.sql',info['incremental_migrations'])
                 for entry in ('modules/fluxexam/scripts/import_shenlun.py','modules/fluxexam/scripts/sync_shenlun.py','modules/fluxexam/web/training.js',
-                              'modules/fluxexam/web/essay-drafts.js','modules/fluxexam/web/training.css','deploy/sql/023_fluxexam_essays.sql',
+                              'modules/fluxexam/web/essay-storage.js','modules/fluxexam/web/essay-drafts.js',
+                              'modules/fluxexam/web/training.css','deploy/sql/023_fluxexam_essays.sql',
                               'modules/fluxexam/backend/src/main/java/com/fluxword/exam/TrainingController.java'):
                     self.assertIn('DLT/'+entry,archive.namelist())
                 for entry in ('modules/fluxexam/scripts/sync_national.py','modules/fluxexam/scripts/import_national.py','deploy/fluxexam-sync.timer',

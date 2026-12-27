@@ -105,7 +105,8 @@ const studyPlan = (() => {
     $("planHint").hidden = !!hasGoals;
     $("planHint").textContent = `今日已做行测 ${plan.choices} 题，提交申论 ${plan.essays} 题`;
     updateChoices();
-    goal(essays, plan.essays, essayGoal, "去作答", !!plan.nextEssay);
+    const essayAction = plan.nextEssay?.draft ? "继续写作" : "去作答";
+    goal(essays, plan.essays, essayGoal, essayAction, !!plan.nextEssay, !!plan.pendingEssay);
     showActivity(plan);
     edit.textContent = examDate || hasGoals ? "调整计划" : "设置计划";
     panel.hidden = false;
@@ -121,7 +122,7 @@ const studyPlan = (() => {
 
   function startGoal(button) {
     if (busy || $("catalog").hidden || button.hidden || button.disabled) return;
-    if (button === essays) return openEssay([current.nextEssay]);
+    if (button === essays) return openEssay([current.pendingEssay || current.nextEssay]);
     openPractice(dailyScope(current));
   }
 
@@ -158,7 +159,7 @@ const studyPlan = (() => {
     next.hidden = true;
     let plan;
     try {
-      plan = await api("exam/plan");
+      plan = await api(essayStorage.planPath());
     } catch {
       if (request !== progressRequest) return;
       progress.textContent = `今日${label}进度暂时无法读取`;
@@ -178,18 +179,18 @@ const studyPlan = (() => {
     const status = done < goal ? `还差 ${goal - done} 题` : "已完成";
     progress.textContent = `今日${label} ${done} / ${goal} 题 · ${status}`;
     if (essay) {
-      if (done >= goal) return;
-      if (!plan.nextEssay) {
+      if (!plan.pendingEssay && done >= goal) return;
+      if (!plan.pendingEssay && !plan.nextEssay) {
         progress.textContent = `今日申论 ${done} / ${goal} 题 · 暂无可练题`;
         return;
       }
-      next.textContent = "继续今日申论";
+      next.textContent = plan.pendingEssay ? "核对待确认提交" : "继续今日申论";
       next.onclick = () => run(async () => {
         const question = await readProgress("essay");
         if (question && !returning) await startEssay([question]);
       });
       next.hidden = false;
-      return plan.nextEssay;
+      return plan.pendingEssay || plan.nextEssay;
     }
     const scope = dailyScope(plan);
     if (!scope.checkpoint?.pending && !scope.remaining) {
@@ -219,7 +220,7 @@ const studyPlan = (() => {
     }
     const request = ++revision;
     try {
-      const plan = await api("exam/plan");
+      const plan = await api(essayStorage.planPath());
       if (request !== revision) return;
       show(plan);
       if (requested) startGoal(requested);
@@ -263,7 +264,7 @@ const studyPlan = (() => {
     $("reloadStudy").disabled = true;
     const request = ++revision;
     try {
-      const latest = await api("exam/plan");
+      const latest = await api(essayStorage.planPath());
       if (request !== revision || !dialog.open) return;
       show(latest);
       fill(latest.settings);
@@ -298,6 +299,7 @@ const studyPlan = (() => {
     } finally {
       saving = dialog.inert = false;
     }
+    if (!dialog.open && current?.settings.essayGoal && essayStorage.catalog(accountId).size) refresh();
   };
 
   // Another device may have finished the goal since the catalog was opened.

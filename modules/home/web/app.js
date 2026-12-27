@@ -92,22 +92,23 @@ async function wordBrief(token, day) {
 
 function examProgress(plan, exam) {
   const detail = document.createDocumentFragment();
-  function addGoal(name, count, goal, action) {
+  function addGoal(name, count, goal, action, pending = false) {
     if (!goal) return;
     if (detail.hasChildNodes()) detail.append(" · ");
     const progress = `${name} ${count} / ${goal}`;
-    if (count >= goal || !action) {
+    if ((count >= goal && !pending) || !action) {
       detail.append(progress);
       return;
     }
     const link = document.createElement("a");
     link.href = "/flux-exam/#" + action;
-    link.textContent = progress;
-    link.setAttribute("aria-label", `进入今日${name}计划，已完成 ${count} / ${goal} 题`);
+    link.textContent = pending ? progress + " 核对提交" : progress;
+    const label = pending ? "核对申论提交" : "进入今日" + name + "计划";
+    link.setAttribute("aria-label", `${label}，已完成 ${count} / ${goal} 题`);
     detail.append(link);
   }
   addGoal("行测", plan.choices, plan.settings.choiceGoal, plan.availableChoices !== 0 && "daily-choice");
-  addGoal("申论", plan.essays, plan.settings.essayGoal, plan.nextEssay && "daily-essay");
+  addGoal("申论", plan.essays, plan.settings.essayGoal, (plan.pendingEssay || plan.nextEssay) && "daily-essay", !!plan.pendingEssay);
   if (!detail.hasChildNodes()) detail.append(`行测 ${plan.choices} 题 · 申论 ${plan.essays} 题`);
   detail.append(exam ? `\n待纠错 ${exam.wrong} 题` : "\n错题数暂不可用");
   return detail;
@@ -116,7 +117,7 @@ function examProgress(plan, exam) {
 async function examBrief(token) {
   const [overview, study] = await Promise.allSettled([
     readBrief("/flux-word/api/exam/overview", token),
-    readBrief("/flux-word/api/exam/plan", token)
+    readBrief("/flux-word/api/" + essayStorage.planPath(), token)
   ]);
   for (const result of [overview, study]) {
     if (result.reason?.status === 401) throw result.reason;
