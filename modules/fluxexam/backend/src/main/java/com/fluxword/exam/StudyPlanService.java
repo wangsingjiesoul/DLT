@@ -2,6 +2,7 @@ package com.fluxword.exam;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.support.SqlArrayValue;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -17,10 +18,10 @@ public class StudyPlanService {
     private final JdbcTemplate db;
 
     public record Settings(LocalDate examDate, Integer choiceGoal, Integer essayGoal, Long version) {}
-    public record Essay(long id, int position, String category) {}
+    public record Essay(long id, int position, String category, boolean draft) {}
     public record DailyActivity(LocalDate day, int choices, int essays) {}
     public record Plan(Settings settings, LocalDate today, Long daysLeft, int choices, int essays,
-                       int availableChoices, Essay nextEssay, List<DailyActivity> recent) {}
+                       int availableChoices, Essay nextEssay, Essay pendingEssay, List<DailyActivity> recent) {}
 
     public StudyPlanService(JdbcTemplate db) {
         this.db = db;
@@ -82,8 +83,27 @@ public class StudyPlanService {
         return Math.max(0, capacity - done);
     }
 
+    // A missing receipt may belong to a question already counted towards today's goal.
+    private Essay pendingEssay(long userId, List<Long> pending) {
+        if (pending.isEmpty()) return null;
+        return db.query("""
+            SELECT q.id,q.position,q.category
+            FROM unnest(?::bigint[]) WITH ORDINALITY AS requested(id,priority)
+            JOIN fluxexam_essay_questions q ON q.id=requested.id
+            JOIN fluxexam_essay_papers p ON p.id=q.paper_id
+            WHERE (p.owner_id IS NULL OR p.owner_id=?) AND p.published
+            ORDER BY requested.priority LIMIT 1
+            """, (row, i) -> new Essay(row.getLong("id"), row.getInt("position"), row.getString("category"), false),
+            new SqlArrayValue("bigint", pending.toArray()), userId).stream().findFirst().orElse(null);
+    }
+
     @Transactional(readOnly = true)
     public Plan read(long userId) {
+        return read(userId, List.of(), List.of());
+    }
+
+    @Transactional(readOnly = true)
+    public Plan read(long userId, List<Long> pending, List<Long> drafts) {
         Settings settings = settings(userId);
         LocalDate today = LocalDate.now(BEIJING);
         Long daysLeft = settings.examDate() == null ? null : ChronoUnit.DAYS.between(today, settings.examDate());
@@ -93,21 +113,25 @@ public class StudyPlanService {
         if (progress.essays() < settings.essayGoal()) {
             var start = today.atStartOfDay(BEIJING).toOffsetDateTime();
             next = db.query("""
-                SELECT q.id,q.position,q.category
+                SELECT q.id,q.position,q.category, (d.question_id IS NOT NULL OR local_draft.id IS NOT NULL) AS draft
                 FROM fluxexam_essay_papers p JOIN fluxexam_essay_questions q ON q.paper_id=p.id
+                LEFT JOIN unnest(?::bigint[]) WITH ORDINALITY AS local_draft(id,priority) ON local_draft.id=q.id
                 LEFT JOIN fluxexam_essay_drafts d ON d.question_id=q.id AND d.user_id=? AND d.body<>''
                 LEFT JOIN LATERAL (
                     SELECT max(a.created_at) AS submitted FROM fluxexam_essay_attempts a
                     WHERE a.user_id=? AND a.question_id=q.id
                 ) history ON true
                 WHERE (p.owner_id IS NULL OR p.owner_id=?) AND p.published AND (submitted IS NULL OR submitted<?)
-                ORDER BY d.updated_at DESC NULLS LAST, submitted ASC NULLS FIRST, p.exam_year DESC, q.id
+                ORDER BY local_draft.priority NULLS LAST, d.updated_at DESC NULLS LAST,
+                         submitted ASC NULLS FIRST, p.exam_year DESC, q.id
                 LIMIT 1
-                """, (row, i) -> new Essay(row.getLong("id"), row.getInt("position"), row.getString("category")),
+                """, (row, i) -> new Essay(row.getLong("id"), row.getInt("position"), row.getString("category"),
+                    row.getBoolean("draft")), new SqlArrayValue("bigint", drafts.toArray()),
                 userId, userId, userId, start).stream().findFirst().orElse(null);
         }
         int available = availableChoices(userId, settings.choiceGoal(), progress.choices());
-        return new Plan(settings, today, daysLeft, progress.choices(), progress.essays(), available, next, recent);
+        Essay receipt = settings.essayGoal() > 0 ? pendingEssay(userId, pending) : null;
+        return new Plan(settings, today, daysLeft, progress.choices(), progress.essays(), available, next, receipt, recent);
     }
 
     @Transactional

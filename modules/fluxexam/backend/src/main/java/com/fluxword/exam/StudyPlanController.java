@@ -1,6 +1,7 @@
 package com.fluxword.exam;
 
 import com.fluxword.entity.User;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -15,8 +16,18 @@ public class StudyPlanController {
     }
 
     @GetMapping
-    public StudyPlanService.Plan read(@RequestAttribute("user") User user) {
-        return plans.read(user.getId());
+    public StudyPlanService.Plan read(@RequestAttribute("user") User user,
+                                      @RequestParam(defaultValue = "") List<Long> pending,
+                                      @RequestParam(defaultValue = "") List<Long> drafts) {
+        validateIds(pending);
+        validateIds(drafts);
+        return plans.read(user.getId(), pending, drafts);
+    }
+
+    private void validateIds(List<Long> ids) {
+        if (ids.size() > 100 || ids.stream().anyMatch(id -> id == null || id <= 0)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
     }
 
     @PutMapping

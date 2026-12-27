@@ -14,6 +14,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -89,6 +90,49 @@ class StudyPlanIntegrationTest {
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("409");
         assertThat(plans.read(uid).settings().choiceGoal()).isEqualTo(10);
+    }
+
+    @Test void localDraftHintsRespectVisibilityAndReceiptsRemainAccessibleAfterCompletion() {
+        long uid = account();
+        long other = account();
+        long paper = db.queryForObject("""
+            INSERT INTO fluxexam_essay_papers(owner_id,source_path,source_sha,title,province,exam_year,level,materials,published)
+            VALUES (?,'drafts',repeat('a',64),'练习','河南',2026,'测试','["材料"]',true) RETURNING id
+            """, Long.class, uid);
+        var ids = db.queryForList("""
+            INSERT INTO fluxexam_essay_questions(paper_id,position,category,prompt,reference_text)
+            SELECT ?,n,'归纳概括','题干'||n,'参考' FROM generate_series(1,3) n RETURNING id
+            """, Long.class, paper);
+        var cloud = ids.getFirst();
+        var local = ids.getLast();
+        db.update("INSERT INTO fluxexam_essay_drafts(user_id,question_id,body) VALUES (?,?,'草稿')", uid, cloud);
+        var settings = new StudyPlanService.Settings(null, 0, 1, 0L);
+        assertThat(plans.save(uid, settings).nextEssay().id()).isEqualTo(cloud);
+        var preferred = List.of(local, cloud);
+        var plan = plans.read(uid, List.of(), preferred);
+        assertThat(plan.nextEssay().id()).isEqualTo(local);
+        assertThat(plan.nextEssay().draft()).isTrue();
+        assertThat(plan.essays()).isZero();
+
+        plans.save(other, settings);
+        var privatePlan = plans.read(other, preferred, preferred);
+        assertThat(privatePlan.pendingEssay()).isNull();
+        assertThat(privatePlan.nextEssay()).isNull();
+
+        db.update("""
+            INSERT INTO fluxexam_essay_attempts(user_id,question_id,event_id,body,elapsed_ms)
+            VALUES (?,?,?,'已交卷',1000)
+            """, uid, local, UUID.randomUUID());
+        var completed = plans.read(uid, preferred, preferred);
+        assertThat(completed.essays()).isOne();
+        assertThat(completed.pendingEssay().id()).isEqualTo(local);
+        assertThat(completed.nextEssay()).isNull();
+        plans.save(uid, new StudyPlanService.Settings(null, 0, 2, 1L));
+        assertThat(plans.read(uid, List.of(), preferred).nextEssay().id()).isEqualTo(cloud);
+        db.update("UPDATE fluxexam_essay_papers SET published=false WHERE id=?", paper);
+        var retired = plans.read(uid, preferred, preferred);
+        assertThat(retired.pendingEssay()).isNull();
+        assertThat(retired.nextEssay()).isNull();
     }
 
     @Test void dailyCountsRespectBeijingMidnightAndExcludeDraftsAndDuplicates() {
