@@ -205,7 +205,7 @@
                 <p id="roundTime"></p>
               </div>
               <button id="correctRound" class="primary" hidden></button>
-              <div id="roundDaily" hidden>
+              <div id="roundDaily" class="daily-result" hidden>
                 <span id="roundProgress" role="status"></span>
                 <button id="continueDaily" hidden></button>
               </div>
@@ -270,6 +270,10 @@
             </div>
           </div>
           <div id="comparison" hidden></div>
+          <div id="essayDaily" class="daily-result" hidden>
+            <span id="essayProgress" role="status"></span>
+            <button id="continueEssay" hidden></button>
+          </div>
           <div class="actions">
             <button id="rewrite" hidden>重新作答</button>
             <button id="essayNext">下一题</button>

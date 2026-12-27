@@ -341,8 +341,17 @@ $("unmark").onclick=()=>{
   markDirty();
 };
 
-async function displayWriting(i,ignoreLocal=false) {
-  const q=await api("exam/essays/"+writingRows[i].id);
+async function displayWriting(i,ignoreLocal=false,rows=writingRows,filter=writingFilter) {
+  const q=await api("exam/essays/"+rows[i].id);
+  // Keep the submitted answer and its navigation intact until the next question loads.
+  if (returning) return;
+  if (rows !== writingRows) {
+    writingRows=rows;
+    writingFilter=filter;
+    $("essayJump").replaceChildren(...rows.map((item,n)=>new Option(
+      (filter?"随机 "+(n+1):"第 "+item.position+" 题")+" · "+item.category,n)));
+  }
+  studyPlan.essayResult(false);
   writingIndex=i;
   const w={...q,essay:true,materials:JSON.parse(q.materials),marks:JSON.parse(q.marks),
     elapsed:q.elapsed_ms,started:null,change:0,dirty:false,submitted:false,paused:false};
@@ -391,18 +400,15 @@ async function displayWriting(i,ignoreLocal=false) {
   window.scrollTo(0,0);
   startClock(w);
 }
+async function startEssay(rows,filter=null) {
+  if (!rows.length || rows.some(q=>!q)) throw new Error("试卷已更新，请刷新题库");
+  const first=$("writing").hidden;
+  if (first) homeScroll=window.scrollY;
+  await displayWriting(0,false,rows,filter);
+  if (first && !returning) history.pushState({practice:true},"",location.pathname);
+}
 function openEssay(rows,filter=null) {
-  run(async()=>{
-    if (!rows.length || rows.some(q=>!q)) throw new Error("试卷已更新，请刷新题库");
-    const first=$("writing").hidden;
-    if (first) homeScroll=window.scrollY;
-    writingRows=rows;
-    writingFilter=filter;
-    $("essayJump").replaceChildren(...rows.map((q,i)=>new Option(
-      (filter?"随机 "+(i+1):"第 "+q.position+" 题")+" · "+q.category,i)));
-    await displayWriting(0);
-    if (first) history.pushState({practice:true},"",location.pathname);
-  });
+  run(()=>startEssay(rows,filter));
 }
 function nextWriting(i) {
   const w=writing;
@@ -483,6 +489,7 @@ $("submitWriting").onclick=()=>run(async()=>{
     $("comparison").hidden=$("rewrite").hidden=false;
     $("comparison").replaceChildren(element("p","已提交 · 用时 "+durationText(w.elapsed),"success"));
     renderReview($("comparison"),detail,result.attempt);
+    studyPlan.essayResult(writingRows.length===1 && !writingFilter);
     if (writingFilter && writingIndex===writingRows.length-1) {
       const again=element("button","再随机一组","reroll");
       again.onclick=()=>configureDraw(writingFilter);

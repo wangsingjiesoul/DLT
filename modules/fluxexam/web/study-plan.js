@@ -126,8 +126,7 @@ const studyPlan = (() => {
   }
 
   const roundDaily = $("roundDaily");
-  const progress = $("roundProgress");
-  const next = $("continueDaily");
+  const essayDaily = $("essayDaily");
   let resultScope;
   let progressRequest = 0;
   let progressDay;
@@ -142,33 +141,57 @@ const studyPlan = (() => {
     if (!roundDaily.hidden) readProgress();
   }
 
-  async function readProgress() {
+  function essayResult(submitted) {
+    progressRequest++;
+    essayDaily.hidden = !submitted || !current?.settings.essayGoal;
+    if (!essayDaily.hidden) readProgress("essay");
+  }
+
+  async function readProgress(subject = "choice") {
+    const essay = subject === "essay";
+    const label = essay ? "申论" : "行测";
+    const progress = $(essay ? "essayProgress" : "roundProgress");
+    const next = $(essay ? "continueEssay" : "continueDaily");
     const request = ++progressRequest;
     progressDay = null;
-    progress.textContent = "正在核对今日行测进度…";
+    progress.textContent = `正在核对今日${label}进度…`;
     next.hidden = true;
     let plan;
     try {
       plan = await api("exam/plan");
     } catch {
       if (request !== progressRequest) return;
-      progress.textContent = "今日行测进度暂时无法读取";
+      progress.textContent = `今日${label}进度暂时无法读取`;
       next.textContent = "重新加载";
-      next.onclick = () => readProgress();
+      next.onclick = () => readProgress(subject);
       next.hidden = false;
       return;
     }
-    if (request !== progressRequest || $("workspace").hidden) return;
+    if (request !== progressRequest || $(essay ? "writing" : "workspace").hidden) return;
     progressDay = plan.today;
-    const goal = plan.settings.choiceGoal;
+    const goal = essay ? plan.settings.essayGoal : plan.settings.choiceGoal;
     if (!goal) {
-      progress.textContent = "今日行测目标已关闭";
+      progress.textContent = `今日${label}目标已关闭`;
       return;
     }
+    const done = essay ? plan.essays : plan.choices;
+    const status = done < goal ? `还差 ${goal - done} 题` : "已完成";
+    progress.textContent = `今日${label} ${done} / ${goal} 题 · ${status}`;
+    if (done >= goal) return;
+    if (essay) {
+      if (!plan.nextEssay) {
+        progress.textContent = `今日申论 ${done} / ${goal} 题 · 暂无可练题`;
+        return;
+      }
+      next.textContent = "继续今日申论";
+      next.onclick = () => run(async () => {
+        const question = await readProgress("essay");
+        if (question && !returning) await startEssay([question]);
+      });
+      next.hidden = false;
+      return plan.nextEssay;
+    }
     const scope = dailyScope(plan);
-    const status = scope.remaining > 0 ? `还差 ${scope.remaining} 题` : "已完成";
-    progress.textContent = `今日行测 ${plan.choices} / ${goal} 题 · ${status}`;
-    if (scope.remaining <= 0) return;
     next.textContent = scope.checkpoint?.pending ? "核对待确认提交" : "继续今日计划";
     next.onclick = () => openPractice({training:"daily"}, [0], true);
     next.hidden = false;
@@ -176,8 +199,8 @@ const studyPlan = (() => {
   }
 
   function noMoreChoices() {
-    next.hidden = true;
-    progress.textContent = "今天已练完所有可用的行测题。";
+    $("continueDaily").hidden = true;
+    $("roundProgress").textContent = "今天已练完所有可用的行测题。";
   }
 
   async function refresh(requested) {
@@ -284,7 +307,9 @@ const studyPlan = (() => {
   }
   function refreshVisible() {
     if (document.hidden) return;
-    if (!$("workspace").hidden && !roundDaily.hidden && !busy) {
+    if (!$("writing").hidden && !essayDaily.hidden && !busy) {
+      readProgress("essay");
+    } else if (!$("workspace").hidden && !roundDaily.hidden && !busy) {
       readProgress();
     } else {
       refreshCatalog();
@@ -295,8 +320,8 @@ const studyPlan = (() => {
     if (event.persisted) refreshVisible();
   });
   setInterval(() => {
-    const day = $("workspace").hidden ? current?.today : progressDay;
+    const day = $("catalog").hidden ? progressDay : current?.today;
     if (day && day !== todayCN()) refreshVisible();
   }, 30000);
-  return {refresh, updateChoices, roundResult, readProgress, noMoreChoices};
+  return {refresh, updateChoices, roundResult, essayResult, readProgress, noMoreChoices};
 })();
