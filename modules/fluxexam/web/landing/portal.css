@@ -88,3 +88,7 @@ dialog.portal{width:min(650px,96vw);max-width:96vw;max-height:92dvh;border:0;bor
   #publicTools #myAccount{display:none}
   #studyPlan{background:linear-gradient(90deg,#f6f8ef,#f3f7f0dc),url(./river.png) right/cover}
 }
+
+.trial-save{background:#e9f3ed;padding:12px 16px;border-radius:12px;margin-bottom:12px;font-size:14px;gap:8px}
+.trial-save span{flex:1 1 180px;overflow-wrap:anywhere}
+.trial-save button{font-size:14px}

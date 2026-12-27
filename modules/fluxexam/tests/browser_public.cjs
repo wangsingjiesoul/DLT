@@ -32,12 +32,47 @@ async function check(browser, width) {
     await click("登录并保存本组");
     await page.click("#switchAuth");
     const name = "public-" + randomUUID();
+    const password = randomUUID();
     await page.fill("[name=username]", name);
-    await page.fill("[name=password]", randomUUID());
+    await page.fill("[name=password]", password);
     await page.fill("[name=email]", name + "@example.invalid");
     await page.click("#submit");
     await page.waitForSelector("#catalog:not([inert])");
+    const attempts = [];
+    const endpoint = "**/exam/papers/*/*/answer";
+    await page.route(endpoint, async route => {
+      attempts.push(route.request().postDataJSON());
+      if (attempts.length === 3) {
+        await route.fetch();
+        return route.abort();
+      }
+      return route.continue();
+    });
     await click("保存到当前账号");
+    await page.getByText(/已确认 2 \/ 5 题/).waitFor();
+    if (width === 1366) {
+      await page.click("#logout");
+      await page.click("#createAccount");
+      const other = "other-" + randomUUID();
+      await page.fill("[name=username]", other);
+      await page.fill("[name=password]", randomUUID());
+      await page.fill("[name=email]", other + "@example.invalid");
+      await page.click("#submit");
+      await page.waitForSelector("#catalog:not([inert])");
+      assert.equal(await page.locator(".trial-save").count(), 0);
+      await page.click("#logout");
+      await page.click("#toLogin");
+      await page.fill("[name=username]", name);
+      await page.fill("[name=password]", password);
+      await page.click("#submit");
+    } else {
+      await page.reload();
+    }
+    await click("继续保存");
+    await page.waitForSelector(".trial-save", {state:"detached"});
+    assert.equal(attempts.length, 6);
+    assert.deepEqual(attempts[2], attempts[3]);
+    await page.unroute(endpoint);
     await page.waitForFunction(() => document.querySelector("#summary").textContent.includes("已做 5"));
     await snapshot("member");
     await click("每日挑战");

@@ -29,8 +29,7 @@ const portal = (() => {
     try {
       const result = await load();
       if (!active(version)) return;
-      body.inert = false;
-    body.replaceChildren();
+      body.replaceChildren();
       render(result, version);
     } catch (error) {
       if (!active(version)) return;
@@ -148,17 +147,57 @@ const portal = (() => {
 
   function offerTrial() {
     const key = "fluxexam:trial";
-    const data = sessionStorage.getItem(key);
-    if (!data) return;
-    const box = element("div","","public-actions");
-    const dismiss = () => { sessionStorage.removeItem(key); box.remove(); };
-    box.append(element("span","试练记录待保存"),button("保存到当前账号", async () => {
-      for (const item of JSON.parse(data)) {
-        await api("exam/papers/"+item.paper+"/"+item.id+"/answer",item.entry);
+    const raw = sessionStorage.getItem(key);
+    if (!raw || !accountId) return;
+    let batch;
+    try {
+      const data = JSON.parse(raw);
+      // Earlier versions kept a plain list until the final answer was acknowledged.
+      batch = Array.isArray(data) ? {total:data.length, items:data} : data;
+      if (!batch.items.length || !batch.items.every(item =>
+        Number.isSafeInteger(item?.paper) && Number.isSafeInteger(item.id) &&
+        item.entry?.eventId && letters.includes(item.entry.choice))) throw new Error();
+    } catch {
+      sessionStorage.removeItem(key);
+      return;
+    }
+    if (batch.owner && batch.owner !== accountId) return;
+    const box = element("div", "", "public-actions trial-save");
+    const progress = element("span", "");
+    progress.setAttribute("role", "status");
+    const count = () => "已确认 " + (batch.total - batch.items.length) + " / " + batch.total + " 题";
+    const dismiss = () => {
+      sessionStorage.removeItem(key);
+      box.remove();
+    };
+    const discard = button("丢弃", dismiss);
+    const save = button("保存到当前账号", async () => {
+      discard.disabled = true;
+      batch.owner = accountId;
+      const persist = () => sessionStorage.setItem(key, JSON.stringify(batch));
+      try {
+        persist();
+        while (batch.items.length) {
+          progress.textContent = "试练保存中 · " + count();
+          const item = batch.items[0];
+          await api("exam/papers/" + item.paper + "/" + item.id + "/answer", item.entry);
+          batch.items.shift();
+          if (batch.items.length) persist();
+        }
+        dismiss();
+      } catch (error) {
+        const detail = error instanceof TypeError || error instanceof DOMException
+          ? "连接中断" : error.message;
+        progress.textContent = detail + " · " + count();
+        save.textContent = "继续保存";
+      } finally {
+        discard.disabled = false;
+        if (!$("catalog").hidden) await run(() => loadCatalog(province));
       }
-      dismiss();
-      await run(()=>loadCatalog(province));
-    },"primary"),button("丢弃",dismiss));
+    }, "primary");
+    if (batch.owner) save.textContent = "继续保存";
+    progress.textContent = batch.owner ? "试练待续传 · " + count() : "试练记录待保存";
+    box.append(progress, save, discard);
     $("memberBar").prepend(box);
   }
   function syncMail() {
