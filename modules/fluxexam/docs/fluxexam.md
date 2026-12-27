@@ -83,7 +83,7 @@
 
 `/flux-exam/` 登录后先展示题库，默认河南，支持国考、全国专项及按地区选择。可按年份或关键词找卷，专项每组最多 50 题，按题目 ID 翻组。整卷保留来源顺序号，跳号表示题目未收录。支持共享材料、可放大图片、Markdown 表格和图片形式的公式。原始 LaTeX 和非单选题不作为已支持的题型。
 
-`/flux-word/api/exam/` 复用已有 Nginx 代理、Java 服务和 FluxWord JWT。正式站点需要 HTTPS。已执行 020 的站点需执行 022、023、024 并同步升级 Python 页面和 Java 服务。`GET /api/exam/catalog` 统计可见题目的分类、知识点和个人进度。`GET /api/exam/practice` 按 `province`、`category`、`point`、`mode`、`after` 和 `limit` 返回对应题目，不包含答案和解析。图片请求须登录并匹配试卷、题号及摘要，解析图片还须有作答记录。
+`/flux-word/api/exam/` 复用已有 Nginx 代理、Java 服务和 FluxWord JWT。正式站点需要 HTTPS。已执行 020 的站点需执行 022、023、024、025 并同步升级 Python 页面和 Java 服务。`GET /api/exam/catalog` 统计可见题目的分类、知识点和个人进度。`GET /api/exam/practice` 按 `province`、`category`、`point`、`mode`、`after` 和 `limit` 返回对应题目，不包含答案和解析。图片请求须登录并匹配试卷、题号及摘要，解析图片还须有作答记录。
 
 ## 建表
 
@@ -94,6 +94,8 @@
 3. `deploy/sql/022_fluxexam_national.sql`：必需，增加题图表和上游顺序号。独立应用角色还需要 `fluxexam_assets` 的 SELECT 权限。
 4. `deploy/sql/023_fluxexam_essays.sql` 新增申论试卷、问题、草稿、历史作答和时间索引。独立应用角色需对申论表有 SELECT 权限，对草稿有 INSERT、UPDATE 权限，对历史作答有 INSERT 权限及对应序列的 USAGE 权限。
 5. `deploy/sql/024_fluxexam_study_plans.sql` 新增个人计划表。独立应用角色需要对 `fluxexam_study_plans` 有 SELECT、INSERT、UPDATE 权限。
+
+6. `deploy/sql/025_fluxexam_public.sql` 增加申论共享卷、发布审核和游客试练范围。已有申论卷归原账号，公共卷独立入库并记录共享依据。
 
 全新站点的完整顺序见 `PACKAGING.md`。如迁移角色与 Java 运行角色不同，给后者授予公考表和视图 SELECT、attempts 表 INSERT、favorites 表 INSERT/DELETE、attempts 的 id 序列 USAGE。当前判分和收藏使用行锁，还需对试卷、来源、关联表、题目表各有至少一列的 UPDATE 权限。不要把数据库凭据交给浏览器。
 

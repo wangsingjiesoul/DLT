@@ -69,7 +69,7 @@ public class TrainingController {
         String base = essay ? """
             WITH materials AS MATERIALIZED (
                 SELECT p.id,md5(p.materials::text) AS fingerprint,p.province
-                FROM fluxexam_essay_papers p WHERE p.owner_id=:uid AND p.published
+                FROM fluxexam_essay_papers p WHERE (p.owner_id IS NULL OR p.owner_id=:uid) AND p.published
             """ + regionFilter + """
             ), candidates AS (
                 SELECT q.id,q.paper_id,q.category,q.position AS source_position,
@@ -112,23 +112,23 @@ public class TrainingController {
         return db.queryForList("""
             SELECT p.id AS paper_id,p.title,p.province,p.exam_year,p.level,q.id,q.position,q.category,q.word_limit,
                    left(q.prompt,90) AS preview,coalesce(length(d.body)>0,false) AS draft,
-                   EXISTS(SELECT FROM fluxexam_essay_attempts a WHERE a.question_id=q.id AND a.user_id=p.owner_id) AS done
+                   EXISTS(SELECT FROM fluxexam_essay_attempts a WHERE a.question_id=q.id AND a.user_id=?) AS done
             FROM fluxexam_essay_papers p JOIN fluxexam_essay_questions q ON p.id=q.paper_id
-            LEFT JOIN fluxexam_essay_drafts d ON d.question_id=q.id AND d.user_id=p.owner_id
-            WHERE p.owner_id=? AND p.published ORDER BY p.exam_year DESC,p.id,q.position
-            """,user.getId());
+            LEFT JOIN fluxexam_essay_drafts d ON d.question_id=q.id AND d.user_id=?
+            WHERE (p.owner_id IS NULL OR p.owner_id=?) AND p.published ORDER BY p.exam_year DESC,p.id,q.position
+            """,user.getId(),user.getId(),user.getId());
     }
 
     @GetMapping("/essays/{id}")
     public Map<String,Object> essay(@RequestAttribute("user") User user,@PathVariable long id) {
         return one(db.queryForList("""
-            SELECT q.id,p.title,q.category,q.prompt,q.word_limit,q.position,p.materials::text AS materials,
+            SELECT q.id,p.title,p.owner_id IS NULL AS shared,q.category,q.prompt,q.word_limit,q.position,p.materials::text AS materials,
                    coalesce(d.body,'') AS body,coalesce(d.marks::text,'[]') AS marks,
                    coalesce(d.version,0) AS version,coalesce(d.elapsed_ms,0) AS elapsed_ms
             FROM fluxexam_essay_questions q JOIN fluxexam_essay_papers p ON q.paper_id=p.id
-            LEFT JOIN fluxexam_essay_drafts d ON d.question_id=q.id AND d.user_id=p.owner_id
-            WHERE p.owner_id=? AND p.published AND q.id=?
-            """,user.getId(),id));
+            LEFT JOIN fluxexam_essay_drafts d ON d.question_id=q.id AND d.user_id=?
+            WHERE (p.owner_id IS NULL OR p.owner_id=?) AND p.published AND q.id=?
+            """,user.getId(),user.getId(),id));
     }
 
     @GetMapping("/essays/{id}/assets/{digest}")
@@ -137,11 +137,11 @@ public class TrainingController {
         var images=db.query("""
             SELECT a.content FROM fluxexam_assets a JOIN fluxexam_essay_questions q ON q.id=?
             JOIN fluxexam_essay_papers p ON p.id=q.paper_id
-            WHERE a.digest=? AND p.published AND p.owner_id=?
+            WHERE a.digest=? AND p.published AND (p.owner_id IS NULL OR p.owner_id=?)
               AND (strpos(p.materials::text,?)>0 OR strpos(q.prompt,?)>0 OR
                 (strpos(q.reference_text,?)>0 AND EXISTS (SELECT FROM fluxexam_essay_attempts e
-                    WHERE e.question_id=q.id AND e.user_id=p.owner_id)))
-            """,(rs,n)->rs.getBytes(1),id,digest,user.getId(),"[[img:"+digest+"]]","[[img:"+digest+"]]","[[img:"+digest+"]]");
+                    WHERE e.question_id=q.id AND e.user_id=?)))
+            """,(rs,n)->rs.getBytes(1),id,digest,user.getId(),"[[img:"+digest+"]]","[[img:"+digest+"]]","[[img:"+digest+"]]",user.getId());
         if (images.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         byte[] bytes=images.getFirst();
         return ResponseEntity.ok().header("Cache-Control","private, no-store")
@@ -164,7 +164,7 @@ public class TrainingController {
         Long uid=user.getId();
         if (!Boolean.TRUE.equals(db.queryForObject("""
             SELECT EXISTS(SELECT FROM fluxexam_essay_questions q JOIN fluxexam_essay_papers p ON p.id=q.paper_id
-              WHERE q.id=? AND p.owner_id=? AND p.published)
+              WHERE q.id=? AND (p.owner_id IS NULL OR p.owner_id=?) AND p.published)
             """,Boolean.class,id,uid))) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         db.update("""
             INSERT INTO fluxexam_essay_drafts(user_id,question_id) VALUES (?,?) ON CONFLICT DO NOTHING

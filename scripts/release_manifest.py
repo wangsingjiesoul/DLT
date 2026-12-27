@@ -29,6 +29,7 @@ INCREMENTAL_SQL = (
     "022_fluxexam_national.sql",
     "023_fluxexam_essays.sql",
     "024_fluxexam_study_plans.sql",
+    "025_fluxexam_public.sql",
 )
 
 OPTIONAL_SQL = (
@@ -166,6 +167,7 @@ FLUXEXAM = (
     "deploy/fluxexam-sync.timer",
     "modules/fluxexam/__init__.py",
     "modules/fluxexam/docs/fluxexam.md",
+    "modules/fluxexam/docs/public-progress.md",
     "modules/fluxexam/scripts/import_fluxexam.py",
     "modules/fluxexam/scripts/import_henan.py",
     "modules/fluxexam/scripts/import_national.py",

@@ -370,7 +370,7 @@ async function displayWriting(i,ignoreLocal=false,rows=writingRows,filter=writin
   }
   $("essayJump").value=i;
   $("essayTitle").textContent=q.title;
-  $("essayOrigin").textContent="第 "+q.position+" 题 / "+q.category+" / 第三方回忆版";
+  $("essayOrigin").textContent="第 "+q.position+" 题 / "+q.category+(q.shared?" / 共享练习":" / 个人题库");
   $("materialNo").replaceChildren(...w.materials.map((_,n)=>new Option("材料 "+(n+1),n)));
   const ref=q.prompt.match(/(?:给定资料|给定材料|资料|材料)[”」"’\s]*([0-9]+)/);
   if (ref && w.materials[Number(ref[1])-1]) $("materialNo").value=Number(ref[1])-1;

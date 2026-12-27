@@ -37,7 +37,7 @@ public class HistoryRepository {
     private static final String ESSAY_HISTORY = """
         FROM fluxexam_essay_attempts a JOIN fluxexam_essay_questions q ON q.id=a.question_id
         JOIN fluxexam_essay_papers p ON p.id=q.paper_id
-        WHERE a.user_id=? AND p.owner_id=a.user_id AND p.published
+        WHERE a.user_id=? AND (p.owner_id IS NULL OR p.owner_id=a.user_id) AND p.published
         """;
 
     public Page page(long userId, boolean essay, LocalDate day, long before) {

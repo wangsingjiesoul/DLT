@@ -59,7 +59,7 @@ public class StudyPlanService {
                 FROM fluxexam_essay_attempts a
                 JOIN fluxexam_essay_questions q ON q.id=a.question_id
                 JOIN fluxexam_essay_papers p ON p.id=q.paper_id
-                WHERE a.user_id=? AND p.owner_id=a.user_id AND p.published
+                WHERE a.user_id=? AND (p.owner_id IS NULL OR p.owner_id=a.user_id) AND p.published
                   AND a.created_at>=? AND a.created_at<?
                 GROUP BY 1
             )
@@ -82,16 +82,16 @@ public class StudyPlanService {
             next = db.query("""
                 SELECT q.id,q.position,q.category
                 FROM fluxexam_essay_papers p JOIN fluxexam_essay_questions q ON q.paper_id=p.id
-                LEFT JOIN fluxexam_essay_drafts d ON d.question_id=q.id AND d.user_id=p.owner_id AND d.body<>''
+                LEFT JOIN fluxexam_essay_drafts d ON d.question_id=q.id AND d.user_id=? AND d.body<>''
                 LEFT JOIN LATERAL (
                     SELECT max(a.created_at) AS submitted FROM fluxexam_essay_attempts a
-                    WHERE a.user_id=p.owner_id AND a.question_id=q.id
+                    WHERE a.user_id=? AND a.question_id=q.id
                 ) history ON true
-                WHERE p.owner_id=? AND p.published AND (submitted IS NULL OR submitted<?)
+                WHERE (p.owner_id IS NULL OR p.owner_id=?) AND p.published AND (submitted IS NULL OR submitted<?)
                 ORDER BY d.updated_at DESC NULLS LAST, submitted ASC NULLS FIRST, p.exam_year DESC, q.id
                 LIMIT 1
                 """, (row, i) -> new Essay(row.getLong("id"), row.getInt("position"), row.getString("category")),
-                userId, start).stream().findFirst().orElse(null);
+                userId, userId, userId, start).stream().findFirst().orElse(null);
         }
         return new Plan(settings, today, daysLeft, progress.choices(), progress.essays(), next, recent);
     }
