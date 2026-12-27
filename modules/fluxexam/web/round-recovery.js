@@ -132,12 +132,13 @@ const roundRecovery = (() => {
     }
   }
 
-  function dailyProgress(rows, active, remaining) {
+  function dailyProgress(rows, active, remaining, confirmed) {
     const start = Math.max(0, rows.findIndex(q => q.id === active));
     const ordered = rows.slice(start).concat(rows.slice(0, start));
     const pending = ordered.filter(q => q.pending);
     const available = ordered.filter(q => !q.pending && !q.result && !q.answeredToday);
-    const target = pending[0] || available[0];
+    // A lost acknowledgement can be the last answer that completed today's goal.
+    const target = pending[0] || confirmed || (remaining > 0 && available[0]);
     if (!target) return null;
     // Keep the original order and feedback, even if the goal was reduced.
     const slots = Math.max(0, remaining - pending.length);
@@ -152,30 +153,39 @@ const roundRecovery = (() => {
     const progress = await api("exam/round/resume", {questions:refs});
     const byId = new Map(progress.map(row => [row.id, row]));
     const rows = [];
+    let confirmed;
+    let missingPending = 0;
     for (const saved of items) {
       const row = byId.get(saved.id);
       if (!row || row.paper_id !== saved.paper_id) {
-        if (remaining != null && saved.pending) {
-          throw new Error("有待确认的题目已不可用。请在行测题库的「本机续练」中检查这组练习。");
-        }
+        if (saved.pending) missingPending++;
         continue;
       }
       row.reason = saved.reason;
       row.spent = row.result?.elapsedMs ?? saved.spent;
+      if (row.result && saved.pending) confirmed ??= row;
       if (!row.result && saved.pending) {
         row.pending = {eventId:saved.eventId, choice:saved.pending, elapsedMs:saved.spent};
       }
       rows.push(row);
     }
     const missing = items.length - rows.length;
+    if (missingPending) {
+      if (remaining != null) {
+        throw new Error("有待确认的题目已不可用。请在行测题库的「本机续练」中检查这组练习。");
+      }
+      if (rows.length && !confirm(`有 ${missingPending} 道待确认的题目已不可用。继续将移除这些题的本机记录，是否继续？`)) {
+        throw new Error("已保留这组练习的本机进度。");
+      }
+    }
     if (remaining != null) {
-      const progress = dailyProgress(rows, active, remaining);
+      const progress = dailyProgress(rows, active, remaining, confirmed);
       if (progress) return {...progress, missing};
       if (localStorage.getItem(checkpoint.key) === checkpoint.raw) localStorage.removeItem(checkpoint.key);
       return null;
     }
     if (!rows.length) throw new Error("这组题目已不可用，可移除本机进度后重新选题。");
-    const target = rows.find(q => q.pending) || rows.find(q => q.id === active) ||
+    const target = rows.find(q => q.pending) || confirmed || rows.find(q => q.id === active) ||
       rows.find(q => !q.result) || rows[0];
     return {rows, target:target.id, missing};
   }

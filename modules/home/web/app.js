@@ -106,7 +106,7 @@ function examProgress(plan, exam) {
     link.setAttribute("aria-label", `进入今日${name}计划，已完成 ${count} / ${goal} 题`);
     detail.append(link);
   }
-  addGoal("行测", plan.choices, plan.settings.choiceGoal, "daily-choice");
+  addGoal("行测", plan.choices, plan.settings.choiceGoal, plan.availableChoices !== 0 && "daily-choice");
   addGoal("申论", plan.essays, plan.settings.essayGoal, plan.nextEssay && "daily-essay");
   if (!detail.hasChildNodes()) detail.append(`行测 ${plan.choices} 题 · 申论 ${plan.essays} 题`);
   detail.append(exam ? `\n待纠错 ${exam.wrong} 题` : "\n错题数暂不可用");

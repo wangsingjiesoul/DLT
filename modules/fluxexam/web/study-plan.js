@@ -14,7 +14,7 @@ const studyPlan = (() => {
   let saving = false;
   const shortcuts = new Map([["#daily-choice", choices], ["#daily-essay", essays]]);
 
-  function goal(button, done, target, action, available = true) {
+  function goal(button, done, target, action, available = true, pending = false) {
     button.hidden = !target;
     if (!target) return;
     const remaining = target - done;
@@ -22,9 +22,10 @@ const studyPlan = (() => {
     const meter = button.querySelector("progress");
     meter.max = target;
     meter.value = Math.min(done, target);
-    button.disabled = remaining <= 0 || !available;
+    button.disabled = !pending && (remaining <= 0 || !available);
     const label = button.querySelector("small");
-    if (remaining <= 0) label.textContent = "已完成";
+    if (pending) label.textContent = "核对提交 ›";
+    else if (remaining <= 0) label.textContent = "已完成";
     else if (!available) label.textContent = "今日暂无可练题";
     else label.textContent = action + " ›";
   }
@@ -83,11 +84,9 @@ const studyPlan = (() => {
   function updateChoices() {
     if (!current) return;
     const {choiceGoal} = current.settings;
-    const remaining = choiceGoal - current.choices;
-    const saved = remaining > 0 && roundRecovery.forDay("daily", current.today);
-    let action = `练 ${Math.min(20, remaining)} 题`;
-    if (saved) action = saved.pending ? "核对提交" : "继续练习";
-    goal(choices, current.choices, choiceGoal, action);
+    const {remaining, checkpoint} = dailyScope(current);
+    const action = checkpoint ? "继续练习" : `练 ${Math.min(20, remaining)} 题`;
+    goal(choices, current.choices, choiceGoal, action, remaining > 0, checkpoint?.pending);
   }
 
   function show(plan) {
@@ -114,7 +113,8 @@ const studyPlan = (() => {
 
   function dailyScope(plan) {
     return {
-      training:"daily", day:plan.today, remaining:plan.settings.choiceGoal - plan.choices,
+      training:"daily", day:plan.today,
+      remaining:plan.availableChoices ?? Math.max(0, plan.settings.choiceGoal - plan.choices),
       checkpoint:roundRecovery.forDay("daily", plan.today)
     };
   }
@@ -177,8 +177,8 @@ const studyPlan = (() => {
     const done = essay ? plan.essays : plan.choices;
     const status = done < goal ? `还差 ${goal - done} 题` : "已完成";
     progress.textContent = `今日${label} ${done} / ${goal} 题 · ${status}`;
-    if (done >= goal) return;
     if (essay) {
+      if (done >= goal) return;
       if (!plan.nextEssay) {
         progress.textContent = `今日申论 ${done} / ${goal} 题 · 暂无可练题`;
         return;
@@ -192,6 +192,13 @@ const studyPlan = (() => {
       return plan.nextEssay;
     }
     const scope = dailyScope(plan);
+    if (!scope.checkpoint?.pending && !scope.remaining) {
+      if (done < goal) progress.textContent = `今日行测 ${done} / ${goal} 题 · 暂无可练题`;
+      return;
+    }
+    if (scope.remaining > 0 && scope.remaining < goal - done) {
+      progress.textContent = `今日行测 ${done} / ${goal} 题 · 今天还可练 ${scope.remaining} 题`;
+    }
     next.textContent = scope.checkpoint?.pending ? "核对待确认提交" : "继续今日计划";
     next.onclick = () => openPractice({training:"daily"}, [0], true);
     next.hidden = false;

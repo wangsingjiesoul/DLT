@@ -20,7 +20,7 @@ public class StudyPlanService {
     public record Essay(long id, int position, String category) {}
     public record DailyActivity(LocalDate day, int choices, int essays) {}
     public record Plan(Settings settings, LocalDate today, Long daysLeft, int choices, int essays,
-                       Essay nextEssay, List<DailyActivity> recent) {}
+                       int availableChoices, Essay nextEssay, List<DailyActivity> recent) {}
 
     public StudyPlanService(JdbcTemplate db) {
         this.db = db;
@@ -69,6 +69,19 @@ public class StudyPlanService {
                 row.getInt("choices"), row.getInt("essays")), first, userId, start, end, userId, start, end);
     }
 
+    // The goal and today's progress both count distinct questions across all visible papers.
+    private int availableChoices(long userId, int goal, int done) {
+        if (done >= goal) return 0;
+        int capacity = db.queryForObject("""
+            SELECT count(*) FROM (
+                SELECT DISTINCT q.id
+            """ + PracticeRepository.VISIBLE + """
+                LIMIT ?
+            ) available
+            """, Integer.class, userId, goal);
+        return Math.max(0, capacity - done);
+    }
+
     @Transactional(readOnly = true)
     public Plan read(long userId) {
         Settings settings = settings(userId);
@@ -93,7 +106,8 @@ public class StudyPlanService {
                 """, (row, i) -> new Essay(row.getLong("id"), row.getInt("position"), row.getString("category")),
                 userId, userId, userId, start).stream().findFirst().orElse(null);
         }
-        return new Plan(settings, today, daysLeft, progress.choices(), progress.essays(), next, recent);
+        int available = availableChoices(userId, settings.choiceGoal(), progress.choices());
+        return new Plan(settings, today, daysLeft, progress.choices(), progress.essays(), available, next, recent);
     }
 
     @Transactional

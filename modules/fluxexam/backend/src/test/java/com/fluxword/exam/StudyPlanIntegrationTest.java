@@ -113,6 +113,9 @@ class StudyPlanIntegrationTest {
         other.setId(account());
         assertThat(routes.editor(owner).capacity()).isEqualTo(new Capacity(1, true));
         assertThat(routes.editor(other).capacity()).isEqualTo(new Capacity(0, false));
+        assertThat(plans.read(uid).availableChoices()).isOne();
+        assertThat(plans.save(other.getId(), new StudyPlanService.Settings(null, 10, 0, 0L))
+                .availableChoices()).isZero();
         db.update("INSERT INTO fluxexam_essay_drafts(user_id,question_id,body) VALUES (?,?,'草稿')",uid,essay);
         assertThat(plans.read(uid).essays()).isZero();
         assertThat(plans.read(uid).nextEssay().id()).isEqualTo(essay);
@@ -129,6 +132,7 @@ class StudyPlanIntegrationTest {
             var plan = plans.read(uid);
             assertThat(plan.choices()).isEqualTo(seconds < 0 ? 0 : 1);
             assertThat(plan.essays()).isEqualTo(plan.choices());
+            assertThat(plan.availableChoices()).isEqualTo(seconds < 0 ? 1 : 0);
             assertThat(practice.adaptive(uid, "河南", 20, true)).hasSize(seconds < 0 ? 1 : 0);
         }
         assertThat(plans.read(uid).nextEssay()).isNull();
@@ -142,6 +146,7 @@ class StudyPlanIntegrationTest {
         assertThat(plans.read(account()).recent()).allMatch(day -> day.choices()==0 && day.essays()==0);
         db.update("UPDATE fluxexam_papers SET published=false WHERE id=?", paper);
         assertThat(routes.editor(owner).capacity()).isEqualTo(new Capacity(0, true));
+        assertThat(plans.read(uid).availableChoices()).isZero();
         assertThat(plans.read(uid).recent()).allMatch(day -> day.choices()==0);
         assertThat(plans.read(uid).essays()).isOne();
     }
