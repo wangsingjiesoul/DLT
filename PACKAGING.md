@@ -42,7 +42,7 @@ docker compose ps
 
 `doctor` 读取数据库，检查模型与推送配置，不调用模型或发送通知。正常服务启动会按既有规则尝试发送启动状态/有效缓存，并独立启动黄金日线自动采集。只读验收使用 `python main.py serve --no-scheduler --admin-port 0`；只启用黄金采集使用 `python main.py serve --gold-history-only --admin-port 0`。手动补数用 `python main.py gold-update`，不调用 AI 或通知，规则见 `modules/gold/docs/gold-history-ingestion.md`。不要为了验收执行 `predict` 或 `ai-check`，它们可能产生真实费用。
 
-6. 在 Nginx 的 `http` 段引入一次 `deploy/nginx-fluxexam.http.conf` 定义限流区域，再将 `deploy/nginx-unified.locations.conf` 合并到原 HTTPS server。独立知岸域名在对应 HTTPS server 引入 `deploy/nginx-fluxexam.locations.conf`，两处共用限流区域。执行 `nginx -t` 通过后重载。保持原证书与域名；Python 页面端口使用实际 `DLT_PORT`，`/flux-word/api/` 代理至本机 8081。管理端口 8010 仅允许 SSH 本地转发，不配置公网代理。
+6. 在 Nginx 的 `http` 段引入一次 `deploy/nginx-fluxexam.http.conf` 定义限流区域，再将 `deploy/nginx-unified.locations.conf` 合并到原 HTTPS server。独立知岸域名在对应 HTTPS server 引入 `deploy/nginx-fluxexam.locations.conf`，两处共用限流区域。独立域名需在 `APP_CORS_ORIGINS` 中以英文逗号追加 HTTPS 来源，并重建学习服务容器。执行 `nginx -t` 通过后重载。保持原证书与域名；Python 页面端口使用实际 `DLT_PORT`，`/flux-word/api/` 代理至本机 8081。管理端口 8010 仅允许 SSH 本地转发，不配置公网代理。
 7. 检查 `/api/health`、`/api/history?page=1&page_size=10`、`/api/journal`、`/api/gold/history`，并用现有账号登录 FluxWord 检查词书与跨客户端进度。没有已保存预测时 `/api/prediction` 返回 503 `prediction_pending` 是预期行为，不触发生成。
 
 远程应用当前未部署；这里给出经过本地验证的完整交付源码包。若远程旧 FluxWord 数据卷存在账号，必须先取得并迁移原账号/个人进度，保留原密码哈希与 JWT 密钥，再切换；迁移前后的账号与进度数量应实时查询核对，不使用旧交付报告中的历史数量作为当前状态。
