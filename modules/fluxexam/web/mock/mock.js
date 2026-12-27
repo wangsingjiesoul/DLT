@@ -13,11 +13,16 @@ if (sessionToken) {
     ]), ([sessions, list]) => {
       const history = sessions.filter(item => Boolean(item.challenge_day) === challenge);
       const current = history.find(item => !item.finished_at && (!challenge || item.challenge_day === todayCN()));
+      const overnight = challenge && history.find(item => !item.finished_at && item.challenge_day !== todayCN());
       const completed = history.filter(item => item.finished_at);
       const daily = challenge && completed.find(item => item.challenge_day === todayCN());
       body.append(element("p", challenge
         ? "全站同题，每天一次。最多 10 题，限时 15 分钟，北京时间零点换题。"
         : "作答自动保存，关闭后继续计时。时间到自动交卷。"));
+      if (overnight) {
+        body.append(button("继续昨日挑战 · 已答 " + overnight.answered + " / " + overnight.total,
+          () => resume(overnight.id)));
+      }
       if (current || daily) {
         const item = current || daily;
         body.append(element("strong", item.title), button(current
@@ -96,7 +101,23 @@ if (sessionToken) {
     const summary = element("summary", "");
     card.append(summary, numbers);
     head.append(counter, clock);
-    body.append(head, question, controls, card);
+    const shortcuts = element("div", "", "mock-jumps");
+    const filters = [
+      ["未答", row => !row.choice],
+      ["标记", row => row.marked]
+    ];
+    if (done) filters.unshift(["错题", row => row.choice && row.answer !== row.choice]);
+    for (const [name, matches] of filters) {
+      const jump = element("button", "");
+      jump.onclick = () => {
+        const next = rows.findIndex((row, i) => i > at && matches(row));
+        const target = next < 0 ? rows.findIndex(matches) : next;
+        if (target >= 0 && target !== at) return save({}, target);
+      };
+      jump.title = "跳到下一道" + name;
+      shortcuts.append(jump);
+    }
+    body.append(head, shortcuts, question, controls, card);
     const finish = button("交卷", () => {
       const count = rows.filter(q => !q.choice).length;
       if (confirm((count ? "还有 " + count + " 题未答。" : "") + "确认交卷并查看成绩？")) save({}, at, true);
@@ -110,24 +131,47 @@ if (sessionToken) {
     let started = performance.now();
     let pending = false;
     let timer;
-    async function save(change, next, submit = false) {
+    function save(change, next, submit = false) {
       if (done) return show(next);
       if (pending || !active(revision)) return;
+      const q = rows[at];
+      const elapsedMs = Math.min(86400000, q.elapsed_ms + Math.round(performance.now() - started));
+      const payload = {position:q.position, choice:q.choice, marked:q.marked, ...change,
+        elapsedMs, finish:submit, version:session.version};
+      return send(payload, next);
+    }
+
+    // A lost response can mean the server has already committed this exact answer.
+    async function reconcile(payload) {
+      const latest = await api(sessionPath(session.id));
+      if (latest.finished_at) return {done:true};
+      if (latest.version === payload.version) return null;
+      const row = latest.rows.find(item => item.position === payload.position);
+      if (!payload.finish && latest.version === payload.version + 1 &&
+          row?.choice === payload.choice && row.marked === payload.marked && row.elapsed_ms === payload.elapsedMs) {
+        return {version:latest.version, remaining:latest.remaining};
+      }
+      throw Object.assign(new Error("答卷版本已更新"), {status:409});
+    }
+
+    async function send(payload, next, retry = false) {
       pending = true;
       body.inert = true;
       status.textContent = "";
-      const q = rows[at];
-      const sent = performance.now();
-      const elapsedMs = Math.min(86400000, q.elapsed_ms + Math.round(sent - started));
-      const payload = {position:q.position, choice:q.choice, marked:q.marked, ...change,
-        elapsedMs, finish:submit, version:session.version};
+      let sent = performance.now();
       try {
-        const saved = await api(sessionPath(session.id), payload);
+        let saved = retry ? await reconcile(payload) : null;
+        if (!active(revision)) return;
+        if (!saved) {
+          sent = performance.now();
+          saved = await api(sessionPath(session.id), payload);
+        }
         if (!active(revision)) return;
         if (saved.done) return resume(session.id);
         session.version = saved.version;
         deadline = sent + saved.remaining;
-        Object.assign(q, change, {elapsed_ms:elapsedMs});
+        Object.assign(rows[at], {choice:payload.choice, marked:payload.marked, elapsed_ms:payload.elapsedMs});
+        body.inert = false;
         if (at !== next) show(next);
         else {
           started = performance.now();
@@ -135,12 +179,14 @@ if (sessionToken) {
         }
       } catch (error) {
         if (!active(revision)) return;
-        clearInterval(timer);
-        body.replaceChildren(element("p", error.status === 409 ? "另一台设备已更新答案，请载入最新进度。" :
-          "保存结果未确认，请重新载入并核对本题答案。"), button("重新载入", () => resume(session.id), "primary"));
+        const conflict = error.status === 409;
+        const action = payload.finish ? "交卷" : "保存第 " + (at + 1) + " 题" + (payload.choice ? "（" + payload.choice + "）" : "");
+        const info = conflict ? "另一台设备已更新答案，请载入最新进度。" : action + "未确认，考试仍在计时。";
+        status.append(element("span", info), conflict
+          ? button("重新载入", () => resume(session.id), "primary")
+          : button("重试", () => send(payload, next, true), "primary"));
       } finally {
         pending = false;
-        if (active(revision)) body.inert = false;
       }
     }
 
@@ -164,10 +210,17 @@ if (sessionToken) {
       mark.setAttribute("aria-pressed", q.marked);
       previous.disabled = !at;
       next.disabled = at === rows.length - 1;
-      summary.textContent = "答题卡　已答 " + rows.filter(r => r.choice).length + "　标记 " + rows.filter(r => r.marked).length;
+      summary.textContent = "答题卡　已答 " + rows.filter(r => r.choice).length + " / " + rows.length;
+      filters.forEach(([name, matches], i) => {
+        const jump = shortcuts.children[i];
+        const count = rows.filter(matches).length;
+        jump.textContent = name + " " + count;
+        jump.disabled = count === 0 || (count === 1 && matches(q));
+      });
       rows.forEach((row, i) => {
         const cell = numbers.children[i];
-        cell.className = done ? (row.choice === row.answer ? "hit" : "missed") : row.choice ? "hit" : "";
+        cell.className = "";
+        if (row.choice) cell.classList.add(done && row.choice !== row.answer ? "missed" : "hit");
         cell.classList.toggle("flag", row.marked);
         cell.setAttribute("aria-current", i === at);
         cell.setAttribute("aria-label", "第 " + (i + 1) + " 题 " + (row.choice || "未答") + (row.marked ? " 已标记" : ""));
@@ -207,7 +260,7 @@ if (sessionToken) {
         content(question, "p", q.explanation);
       }
       Promise.all(images).catch(() => {
-        if (active(revision) && at === i) status.textContent = "配图加载失败，请重新载入。";
+        if (active(revision) && at === i) question.prepend(element("p", "配图加载失败，请重新载入。"));
       });
       update();
       if (!done || navigated) sheet.scrollTop = head.offsetTop - sheet.querySelector(".sheet-title").offsetHeight;

@@ -40,3 +40,13 @@
 .score-trend{grid-template-columns:repeat(auto-fit,minmax(34px,1fr))}
 .score-trend b{font-size:12px}
 .week-comparison{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;color:#426760;font-size:14px}
+
+.mock-jumps{display:flex;gap:8px;flex-wrap:wrap}
+#sheetBody .mock-jumps button{font-size:14px;background:#f4f8f5;border-radius:20px;min-height:36px;padding:0 12px}
+#sheetBody .mock-jumps button:enabled:hover{background:var(--mint);border-color:#74aa99}
+#sheetStatus:has(button){display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);font-size:14px;line-height:1.6;background:#fff9f4}
+#sheetStatus button{flex:none}
+@media(max-width:375px){
+  #sheetBody .mock-jumps button{padding:0 9px;font-size:13px}
+  .mock-jumps{gap:5px}
+}

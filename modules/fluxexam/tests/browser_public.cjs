@@ -5,7 +5,8 @@ const {randomUUID} = require("node:crypto");
 const base = "http://127.0.0.1:8037/flux-exam/";
 
 async function check(browser, width) {
-  const page = await browser.newPage({viewport:{width, height:860}});
+  const context = await browser.newContext({viewport:{width, height:860}});
+  const page = await context.newPage();
   page.setDefaultTimeout(15000);
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
@@ -79,27 +80,75 @@ async function check(browser, width) {
     await click("开始挑战");
     await page.waitForSelector(".mock-question .choice");
     await snapshot("challenge");
+    const saves = [];
+    const sessionEndpoint = "**/exam/mock/*";
+    await page.route(sessionEndpoint, async route => {
+      if (route.request().method() !== "POST") return route.continue();
+      saves.push(route.request().postDataJSON());
+      if (saves.length === 1) return route.abort();
+      if (saves.length === 3) {
+        await route.fetch();
+        return route.abort();
+      }
+      return route.continue();
+    });
     await page.click(".mock-question .choice:nth-of-type(1)");
+    await page.waitForSelector("#sheetStatus button");
+    const clock = await page.textContent("#sheetName time");
+    await page.waitForFunction(value => document.querySelector("#sheetName time").textContent !== value, clock);
+    assert(await page.isVisible(".mock-question h3"));
+    await snapshot("retry-save");
+    await click("重试");
     await page.waitForSelector(".mock-question [aria-pressed=true]");
+    assert.deepEqual(saves[0], saves[1]);
     await click("标记");
-    await click("下一题");
+    await click("重试");
+    await page.waitForSelector(".mock-controls [aria-pressed=true]");
+    assert.equal(saves.length, 3);
+    await page.unroute(sessionEndpoint);
+    await click("未答 9");
     await page.waitForSelector(".mock-numbers button:nth-child(2)[aria-current=true]", {state:"attached"});
     await page.reload();
     await click("每日挑战");
     await page.getByRole("button", {name:/继续作答 · 已答 1/}).click();
-    await click("上一题");
+    await click("标记 1");
     await page.waitForSelector(".mock-question [aria-pressed=true]");
     await click("取消标记");
+    await page.waitForSelector(".mock-controls [aria-pressed=false]");
+    await page.route(sessionEndpoint, async route => {
+      assert(route.request().postDataJSON().finish);
+      await route.fetch();
+      await route.abort();
+    }, {times:1});
     await click("交卷");
+    await click("重试");
     await page.waitForSelector(".report-hero");
     await snapshot("score");
+    await click("未答 9");
+    assert(await page.isVisible(".mock-question strong"));
+    assert((await page.textContent(".mock-question strong")).includes("未答"));
     const download = page.waitForEvent("download");
     await click("下载成绩卡");
     assert.equal((await download).suggestedFilename(), "知岸成绩.png");
     await page.click("#dismiss");
     await click("限时模考");
     await click("开始模考");
-    await page.click(".mock-question .choice");
+    await page.waitForSelector(".mock-question .choice");
+    // A second tab writes a different answer while this tab still has the old version.
+    const second = await page.context().newPage();
+    try {
+      await second.goto(base);
+      await second.getByRole("button", {name:"限时模考"}).click();
+      await second.getByRole("button", {name:/继续作答/}).click();
+      await second.click('.mock-question [data-letter="B"]');
+      await second.waitForSelector(".mock-question [aria-pressed=true]");
+    } finally {
+      await second.close();
+    }
+    await page.click('.mock-question [data-letter="A"]');
+    await click("重新载入");
+    await click("上一题");
+    await page.waitForSelector('.mock-question [data-letter="B"][aria-pressed=true]');
     await click("交卷");
     await page.waitForSelector(".report-hero");
     await page.click("#dismiss");
@@ -113,12 +162,12 @@ async function check(browser, width) {
     await click("返回今日计划");
     await page.waitForSelector("#dailyEssays");
     assert.deepEqual(errors, []);
-    console.log("OK", width, "trial, resume, score, PNG, mock, report and plan");
+    console.log("OK", width, "trial recovery, mock retry, conflict, score, PNG, report and plan");
   } catch (error) {
     console.error(errors, await page.textContent("#sheetStatus"), await page.textContent("#notice"));
     throw error;
   } finally {
-    await page.close();
+    await context.close();
   }
 }
 
