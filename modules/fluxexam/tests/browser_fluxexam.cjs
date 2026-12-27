@@ -195,6 +195,7 @@ async function checkDailyPractice(page) {
     p.on('response', r => { if(r.status() >= 400) console.log(r.url(), r.status()); });
     await p.goto(`${base}/flux-exam/`);
     const user = 'exam-' + randomUUID().slice(0,8);
+    await p.click('#toLogin');
     await p.click('#switchAuth');
     await p.fill('[name=username]',user);
     await p.fill('[name=email]', user+'@example.invalid');
@@ -326,7 +327,7 @@ async function checkDailyPractice(page) {
     await checkDailyPractice(b);
     await checkCorrection(a);
     await a.click('#logout');
-    await a.waitForSelector('#auth');
+    await a.waitForSelector('#welcome');
     assert.deepEqual(errors,[]);
     console.log('OK: two accounts, persistence, concurrent retry, conflict, filtering, keyboard, desktop and mobile');
   } finally {

@@ -2,6 +2,7 @@ package com.fluxword.controller;
 
 import com.fluxword.entity.User;
 import com.fluxword.service.AuthService;
+import com.fluxword.service.EmailVerification;
 import com.fluxword.repository.UserRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
@@ -19,7 +20,10 @@ public class AuthController {
     private final AuthService authService;
     private final UserRepository users;
 
-    public AuthController(AuthService authService, UserRepository users) {
+    private final EmailVerification mail;
+
+    public AuthController(AuthService authService, UserRepository users, EmailVerification mail) {
+        this.mail = mail;
         this.authService = authService;
         this.users = users;
     }
@@ -36,7 +40,8 @@ public class AuthController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "请填写有效用户名、邮箱及 8–72 位密码");
         }
 
-        try { return authService.register(username, password, email); }
+        if (mail.enabled()) mail.consume(email,"register",request.get("code"));
+        try { return authService.register(username, password, email, mail.enabled()); }
         catch (RuntimeException error) { throw new ResponseStatusException(HttpStatus.CONFLICT, "用户名或邮箱已存在"); }
     }
 

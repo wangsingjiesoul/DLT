@@ -9,19 +9,24 @@
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./training.css">
   <link rel="stylesheet" href="./study-plan.css">
+  <link rel="stylesheet" href="./landing/portal.css">
   <script src="./app.js" defer></script>
   <script src="./training.js" defer></script>
   <script src="./choice-training.js" defer></script>
   <script src="./history.js" defer></script>
   <script src="./round-recovery.js" defer></script>
   <script src="./study-plan.js" defer></script>
+  <script src="./account/portal.js" defer></script>
 </head>
 <body>
   <header>
     <div class="wrap bar">
-      <a class="brand" href="/" title="返回首页">
+      <a class="brand" href="/flux-exam/" title="返回知岸首页">
         <svg aria-hidden="true"><use href="icons.svg#book-open-check"/></svg>知岸 <small>FluxExam</small>
       </a>
+      <div id="guestLinks" hidden>
+        <button id="privacy">关于知岸</button><button id="toLogin">登录</button>
+      </div>
       <div class="account" hidden>
         <span id="username"></span>
         <button id="logout" title="退出共享账号" aria-label="退出共享账号"><svg><use href="icons.svg#log-out"/></svg></button>
@@ -29,21 +34,52 @@
     </div>
   </header>
   <main class="wrap">
+    <section id="welcome" hidden>
+      <div class="welcome-copy">
+        <p class="kicker">行测 · 申论</p>
+        <h1>今天，从一题开始</h1>
+        <p>免费练习，按计划复习，记录每一次进步。</p>
+        <div class="public-actions">
+          <button id="tryExam" class="primary" disabled>正在准备试题…</button>
+          <button id="createAccount">免费注册</button>
+        </div>
+      </div>
+      <div id="bulletin"></div>
+      <section id="trialPaper" hidden aria-label="精选试练"></section>
+    </section>
+    <dialog id="loginDialog" class="portal" aria-labelledby="authTitle">
     <section id="auth" hidden>
-      <p class="kicker">知岸 / 公务员考试</p>
+      <button id="closeLogin" aria-label="关闭登录">✕</button>
       <h1 id="authTitle">登录学习账号</h1>
       <p class="muted">与流词 FluxWord 共用账号</p>
       <form id="login">
         <label>用户名<input name="username" required maxlength="80" autocomplete="username"></label>
         <label id="mail" hidden>邮箱<input name="email" type="email" maxlength="200" autocomplete="email" disabled></label>
         <label>密码<input name="password" type="password" required autocomplete="current-password"></label>
+        <div id="registerCode" hidden>
+          <label>邮件验证码<input name="code" autocomplete="one-time-code" inputmode="numeric" maxlength="6" required disabled></label>
+          <button type="button" id="sendCode">发送验证码</button>
+        </div>
         <button id="submit" class="primary">登录</button>
       </form>
       <button id="switchAuth">注册新账号</button>
+      <button id="forgot" hidden>找回密码</button>
     </section>
+    </dialog>
     <p id="notice" role="status" hidden></p>
     <button id="reload" hidden>重新加载</button>
     <section id="catalog" hidden>
+    <section id="memberBar" aria-label="学习工具">
+      <div class="public-actions" id="publicTools">
+        <button id="myAccount">个人中心</button>
+      </div>
+      <p id="memberNews" hidden></p>
+    </section>
+    <nav id="mobileTabs" aria-label="学习导航">
+      <button data-jump="studyPlan">首页</button><button data-jump="catalogTitle">题库</button>
+      <button data-jump="draw">刷题</button><button data-jump="review">复习</button>
+      <button data-jump="myAccount">我的</button>
+    </nav>
       <section id="studyPlan" aria-label="考试倒计时和每日计划" hidden>
         <div class="exam-date">
           <strong id="countdown"></strong>
@@ -380,6 +416,11 @@
   <dialog id="zoom" aria-label="题图大图">
     <button id="closeZoom" title="关闭大图" aria-label="关闭大图"><svg><use href="icons.svg#x"/></svg></button>
     <img alt="放大后的题图" id="large">
+  </dialog>
+  <dialog id="publicSheet" class="portal" aria-labelledby="sheetName">
+    <div class="sheet-title"><h2 id="sheetName"></h2><button id="dismiss" aria-label="关闭面板">关闭</button></div>
+    <div id="sheetBody"></div>
+    <p id="sheetStatus" role="status"></p>
   </dialog>
 </body>
 </html>

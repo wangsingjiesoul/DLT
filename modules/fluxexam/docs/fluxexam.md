@@ -190,3 +190,11 @@ python modules/fluxexam/scripts/import_henan.py --username "你的流词用户�
 ## 本地联调
 
 仅在独立测试库执行迁移。将 Java 服务指向该库，并绑定 `127.0.0.1:18087`；运行 `python modules/fluxexam/scripts/preview_fluxexam.py` 后访问 `http://127.0.0.1:8037/flux-exam/`。本地代理仅用于开发，不会启动预测、推送或采集任务。`node modules/fluxexam/tests/browser_fluxexam.cjs` 会在这套预览上注册临时测试账号，需要 Playwright 和 Edge。SQL 回归测试使用 `DLT_TEST_DATABASE_URL`，运行 `python -m unittest modules.fluxexam.tests.test_fluxexam`。
+
+## 免费试练与学习账号
+
+先执行 025、026。可选样例按 021、029 顺序执行，029 只选取项目原创样卷并增加一套独立申论材料。游客只收到已开放试练的纯文字题，每次选择后返回该题解析。登录后需确认才写入本人的练习记录。
+
+学习服务配置 FLUXWORD_MAIL_ENDPOINT 与 FLUXWORD_MAIL_KEY 后，学习账号注册需邮箱验证码。邮件网关接收 HTTPS POST，Bearer 鉴权，JSON 字段为 to、purpose（register、verify 或 reset）和 code，成功返回 2xx。验证码有效期十分钟，五次尝试，一分钟发送间隔。旧账号先登录知岸验证邮箱，重置密码后旧令牌失效。启用时统一通过知岸网页注册，现有流词客户端可用同一账号登录。未接网关时保留原有注册方式。注销需要当前密码和确认文字，同时删除流词与知岸数据。
+
+独立域名的 Nginx 在 http 段引入 deploy/nginx-fluxexam.http.conf，在独立 HTTPS server 段引入 deploy/nginx-fluxexam.locations.conf，调整本机服务端口并将站点来源加入 Java 跨域配置。保留原域名时也需在统一代理的学习接口位置启用同样的限流规则。先检查配置，再重新加载服务。

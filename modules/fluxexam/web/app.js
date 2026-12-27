@@ -7,7 +7,7 @@ const sessionToken = localStorage.getItem("fluxword_token");
 let papers = [], questions = [], queue = [], mode = "all", index = 0;
 let course = "choice", essayRows = [];
 let expanded = "", province = "", homeScroll = 0, returning = false;
-const kinds = {original:"原创练习", recalled:"考生回忆版", official:"官方样题", mock:"模拟题"};
+const kinds = {shared:"共享练习", original:"原创练习", recalled:"考生回忆版", official:"官方样题", mock:"模拟题"};
 const subjects = new Map([
   ["政治理论","landmark"], ["常识判断","globe"], ["言语理解与表达","book-open-text"],
   ["数量关系","calculator"], ["判断推理","shapes"], ["资料分析","chart-column-increasing"]
@@ -24,8 +24,8 @@ function message(text = "", reload = false) {
 
 async function api(path, data, method = "POST") {
   const headers = { "Content-Type": "application/json" };
-  const auth = path.startsWith("auth/");
-  if (!auth) headers.Authorization = `Bearer ${sessionToken}`;
+  const auth = ["auth/login","auth/register","auth/code","auth/reset"].includes(path);
+  if (!auth && sessionToken) headers.Authorization = `Bearer ${sessionToken}`;
   const response = await fetch(`/flux-word/api/${path}`, {
     headers, method: data ? method : "GET", body: data ? JSON.stringify(data) : undefined,
     signal: AbortSignal.timeout(path.startsWith("exam/essays/review/") ? 29000 : 15000), cache: "no-store"
@@ -43,6 +43,7 @@ async function api(path, data, method = "POST") {
       "注册失败，请检查信息或改用其他用户名和邮箱" : "用户名或密码有误");
     if (response.status === 409) throw Object.assign(new Error(auth ? "用户名或邮箱已被使用" :
       path.startsWith("exam/essays/") ? "草稿已在其他设备更新" : "提交编号冲突，请刷新页面"), {status:409});
+    if (response.status === 429) throw new Error("操作频繁或已达到今日额度，请稍后再试");
     if (response.status === 400) throw new Error("请检查填写的内容");
     throw new Error(`服务暂不可用（${response.status}），请稍后重试`);
   }

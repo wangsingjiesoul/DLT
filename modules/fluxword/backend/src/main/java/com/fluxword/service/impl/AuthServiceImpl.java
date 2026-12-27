@@ -48,7 +48,7 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
-    public User register(String username, String password, String email) {
+    public User register(String username, String password, String email, boolean verified) {
         // 检查用户名是否已存在
         if (userRepository.findByUsername(username).isPresent()) {
             throw new RuntimeException("用户名已存在");
@@ -64,6 +64,7 @@ public class AuthServiceImpl implements AuthService {
         user.setUsername(username);
         user.setPassword(passwordEncoder.encode(password));
         user.setEmail(email);
+        user.setEmailVerified(verified);
 
         return userRepository.save(user);
     }
@@ -75,7 +76,7 @@ public class AuthServiceImpl implements AuthService {
                 .orElseThrow(() -> new RuntimeException("用户名或密码错误"));
 
         // 验证密码
-        if (!passwordEncoder.matches(password, user.getPassword())) {
+        if (user.isSuspended() || !passwordEncoder.matches(password, user.getPassword())) {
             throw new RuntimeException("用户名或密码错误");
         }
 
@@ -83,6 +84,7 @@ public class AuthServiceImpl implements AuthService {
         Map<String, Object> claims = new HashMap<>();
         claims.put("userId", user.getId());
         claims.put("username", user.getUsername());
+        claims.put("version", user.getSessionVersion());
 
         return Jwts.builder()
                 .claims(claims)

@@ -17,7 +17,7 @@ class Handler(BaseHTTPRequestHandler):
         file = resolve_static_path(Path(__file__).resolve().parents[3], path)
         if file is None:
             return self.send_error(404)
-        types = {".html": "text/html", ".svg": "image/svg+xml", ".js": "text/javascript", ".css": "text/css"}
+        types = {".html": "text/html", ".png": "image/png", ".svg": "image/svg+xml", ".js": "text/javascript", ".css": "text/css"}
         self.respond(200, types.get(file.suffix, "application/octet-stream"), file.read_bytes())
 
     def api(self):
@@ -27,7 +27,7 @@ class Handler(BaseHTTPRequestHandler):
         summary = self.command == "GET" and urlsplit(path).path in {
             "/api/learning/summary", "/api/account/preferences",
         }
-        if not (summary or path.startswith("/api/exam/") or path in ("/api/auth/login", "/api/auth/register")):
+        if not (summary or path.startswith("/api/exam/") or path in ("/api/auth/login", "/api/auth/register", "/api/auth/code", "/api/auth/verify", "/api/auth/reset", "/api/auth/close")):
             return self.send_error(404)
         size = int(self.headers.get("Content-Length", "0"))
         if not 0 <= size <= 131072:

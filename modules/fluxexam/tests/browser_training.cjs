@@ -17,6 +17,7 @@ const dir='runtime/fluxexam-national/shenlun/';
   const fits=async()=>assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   try {
     await p.goto('http://127.0.0.1:8037/flux-exam/');
+    await p.click('#toLogin');
     await p.fill('[name=username]',username);
     await p.fill('[name=password]',password);
     await click('#submit');

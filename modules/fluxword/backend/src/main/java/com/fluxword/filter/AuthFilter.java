@@ -37,7 +37,8 @@ public class AuthFilter extends OncePerRequestFilter {
 
         // 跳过认证相关请求
         String path = request.getRequestURI();
-        if (path.equals("/api/auth/login") || path.equals("/api/auth/register") || path.equals("/api/health") || path.equals("/api/version")) {
+        if (path.equals("/api/exam/trial") || path.equals("/api/auth/code") || path.equals("/api/auth/reset")
+                || path.equals("/api/auth/login") || path.equals("/api/auth/register") || path.equals("/api/health") || path.equals("/api/version")) {
             filterChain.doFilter(request, response);
             return;
         }
@@ -53,6 +54,8 @@ public class AuthFilter extends OncePerRequestFilter {
                 Long userId = ((Number) claims.get("userId")).longValue();
                 User user = userRepository.findById(userId)
                         .orElseThrow(() -> new RuntimeException("用户不存在"));
+                if (user.isSuspended() || user.getSessionVersion()!=((Number) claims.getOrDefault("version",0)).intValue())
+                    throw new IllegalArgumentException("登录已失效");
                 request.setAttribute("user", user);
                 SecurityContextHolder.getContext().setAuthentication(
                     new UsernamePasswordAuthenticationToken(user.getId(), null, List.of()));

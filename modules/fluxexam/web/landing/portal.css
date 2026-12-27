@@ -1,0 +1,85 @@
+body{background:#f6f8f6;color:#193a36}
+header{border-color:#e6ece8}
+.brand{letter-spacing:.06em}
+.brand small{color:#637c77;font:500 13px Georgia,serif;letter-spacing:.03em}
+#guestLinks,#publicTools,.public-actions,.trial-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+#guestLinks button,#createAccount{font-size:14px;color:var(--ink)}
+#guestLinks #toLogin{border:1px solid #a2bcb6;padding:0 21px;border-radius:22px}
+#welcome{padding:28px 0 64px}
+.welcome-copy{background:#edf3ed url(./river.png) center/100% 100% no-repeat;min-height:292px;display:flex;flex-direction:column;justify-content:center;padding:40px 5%;border-radius:20px}
+.welcome-copy .kicker{letter-spacing:.15em}
+.welcome-copy h1{font:700 clamp(31px,3vw,46px)/1.5 "Songti SC",STSong,SimSun,serif;letter-spacing:.04em;margin-bottom:9px;color:#113f3a}
+.welcome-copy>p:not(.kicker){color:#47645e;line-height:1.6}
+.welcome-copy .public-actions{margin-top:28px}
+.welcome-copy button.primary{border-radius:24px;padding:0 26px}
+#tryExam:enabled:after{content:"→";font-size:18px;margin-left:5px}
+#bulletin:not(:empty),#memberNews{font-size:14px;padding:12px 0;color:var(--muted);line-height:1.7;overflow-wrap:anywhere}
+#trialPaper{background:white;margin-top:22px;border:1px solid #e3eae6;border-radius:18px;padding:28px 4%;box-shadow:0 10px 32px #1d463207}
+.trial-head strong{font-size:18px}
+.trial-head span{border-radius:20px;background:#ebf5ee;padding:5px 12px;color:var(--ink);font-size:13px}
+.trial-head small{margin-left:auto;font:16px Georgia;color:#51766c}
+.trial-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
+.trial-options .choice{border-radius:12px;min-height:62px}
+.trial-options .choice span{display:grid;place-items:center;flex:none;border-radius:50%;width:30px;height:30px;background:#f2f6f4;color:var(--ink);font:600 15px Georgia}
+.trial-options .right-answer{background:#e6f6ed;border-color:#6daa96}
+.trial-options .missed-answer{background:#fff3ee;border-color:#e7977b}
+#trialPaper>.primary{margin-top:15px}
+#loginDialog{max-width:min(420px,94vw)}
+#auth{margin:0 auto;padding:32px;width:100%}
+#auth #closeLogin{width:40px;float:right}
+#auth label,.portal label{display:grid;gap:6px;margin:10px 0;font-size:14px}
+#guestLinks{gap:6px}
+#memberBar{padding-top:16px}
+#publicTools{gap:8px}
+#publicTools button{font-size:14px;color:var(--ink);padding:0 12px;border-radius:20px;background:white;border:1px solid #dce8e1}
+#publicTools button:first-child{margin-left:auto;order:5}
+#mobileTabs{display:none}
+#studyPlan{background:linear-gradient(90deg,#f9faf2 10%,#f7faf2e8 64%,#f7faf270),url(./river.png) center 62%/cover;border:1px solid #dce6dd;border-radius:16px;color:#224c46;margin-top:14px}
+#studyPlan :is(#countdown,#recentActivity summary,#recentActivity thead th,#recentActivity td,#recentActivity button){color:#144c44}
+#studyPlan :is(#targetDate,#planHint,.daily-goal small,#recentTotals){color:#4a685f}
+#studyPlan button:not(:disabled):hover{color:#104f47;background:#ffffffb0}
+#editPlan,#recentActivity button{background:#ffffffcf;border-color:#bfd4c8}
+#recentActivity{border-color:#cadbd1}
+#studyPlan progress::-webkit-progress-value{background:#187365}
+#studyPlan progress::-webkit-progress-bar{background:#cbded4}
+#studyPlan progress{accent-color:var(--ink)}
+#adaptive{border:1px solid #dceae1;border-radius:16px;background:white}
+.subject,.paper-link,.entry{border-radius:10px}
+dialog.portal{width:min(650px,96vw);max-width:96vw;max-height:92dvh;border:0;border-radius:14px;padding:0;color:inherit;margin:auto;overflow:auto}
+.portal::backdrop{background:#122b296b}
+.portal .sheet-title{position:sticky;top:0;background:white;z-index:2;display:flex;justify-content:space-between;align-items:center;padding:12px 20px;border-bottom:1px solid var(--line)}
+.portal .sheet-title h2{font-size:18px;font-weight:700;line-height:1.6;margin:0}
+#sheetBody{display:grid;gap:14px;padding:20px;overflow-wrap:anywhere;grid-template-columns:minmax(0,1fr)}
+#sheetBody h2,#sheetBody h3{margin:0}
+#sheetBody input,#sheetBody textarea,#sheetBody select{width:100%;font:inherit}
+#sheetBody textarea{min-height:112px;border:1px solid var(--line);border-radius:6px;padding:12px;resize:vertical}
+.portal-list{display:grid;gap:10px}
+#sheetBody button:not(.primary,.choice){border:1px solid var(--line);color:var(--ink)}
+#sheetBody button:disabled{opacity:.55}
+#sheetBody button.danger,#sheetStatus{color:var(--red)}
+#sheetStatus:not(:empty){padding:12px 20px;position:sticky;bottom:0;background:white}
+@media(max-width:760px){
+  .brand small{display:none}
+  #welcome{padding-top:14px}
+  .welcome-copy{min-height:255px;padding:22px 18px 72px;justify-content:flex-start;background:linear-gradient(#f6f7ed 18%,#f6f7eda8 52%,transparent 78%),url(./river.png) 78% bottom/auto 84% no-repeat}
+  .welcome-copy .public-actions{margin-top:14px;gap:4px}
+  .welcome-copy h1{font-size:clamp(23px,7vw,32px)}
+  .welcome-copy>p:not(.kicker){font-size:13px}
+  .welcome-copy button.primary{padding:0 14px;font-size:14px;min-height:40px}
+  #trialPaper{padding:17px;margin-top:15px}
+  #trialPaper h2{font-size:17px;line-height:1.75}
+  .trial-head{gap:8px}
+  .trial-head strong{font-size:16px}
+  .trial-head span{padding:4px 7px;font-size:12px}
+  .trial-options{grid-template-columns:1fr;gap:9px}
+  .trial-options .choice{min-height:48px;padding:10px 12px;gap:10px}
+  #mobileTabs{display:flex;gap:0;justify-content:space-around;position:fixed;bottom:0;left:0;right:0;z-index:4;background:white;border-top:1px solid var(--line);padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
+  #mobileTabs button{flex-direction:column;gap:4px;font-weight:500;color:var(--ink);flex:1;font-size:12px;height:48px;border:0}
+  #mobileTabs button:nth-child(3){background:var(--ink);color:white;border-radius:16px}
+  #catalog{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  #auth,#sheetBody{padding:20px}
+  #publicTools{gap:5px}
+  #publicTools button{font-size:13px;padding:0 8px}
+  #publicTools #myAccount{display:none}
+  #studyPlan{background:linear-gradient(90deg,#f6f8ef,#f3f7f0dc),url(./river.png) right/cover}
+}

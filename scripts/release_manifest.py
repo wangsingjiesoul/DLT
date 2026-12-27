@@ -30,10 +30,12 @@ INCREMENTAL_SQL = (
     "023_fluxexam_essays.sql",
     "024_fluxexam_study_plans.sql",
     "025_fluxexam_public.sql",
+    "026_fluxexam_accounts.sql",
 )
 
 OPTIONAL_SQL = (
     "021_seed_fluxexam_henan.sql",
+    "029_seed_fluxexam_trial.sql",
 )
 
 SCHEMA_SQL = tuple(name for name in (*BASE_SQL, *INCREMENTAL_SQL) if "_seed_" not in name)
@@ -52,6 +54,8 @@ SERVER = (
     "deploy/dlt-backup.service",
     "deploy/dlt-backup.timer",
     "deploy/nginx-unified.locations.conf",
+    "deploy/nginx-fluxexam.http.conf",
+    "deploy/nginx-fluxexam.locations.conf",
     "docs/architecture.md",
     "docs/postgres-cutover.md",
     "main.py",

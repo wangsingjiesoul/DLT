@@ -23,7 +23,7 @@ async function switchCourse(next,preferred) {
   else {
     const byId=new Map();
     for (const q of list) {
-      if (!byId.has(q.paper_id)) byId.set(q.paper_id,{...q,id:q.paper_id,personal:true,total:0,kind:"recalled",exam_type:"申论"});
+      if (!byId.has(q.paper_id)) byId.set(q.paper_id,{...q,id:q.paper_id,total:0,kind:q.personal?"recalled":"shared",exam_type:"申论"});
       byId.get(q.paper_id).total++;
     }
     papers=[...byId.values()].sort((a,b)=>Number(b.province==="河南")-Number(a.province==="河南") || b.exam_year-a.exam_year);

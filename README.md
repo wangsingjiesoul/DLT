@@ -11,7 +11,7 @@ DLT/
 │   ├── dlt/                 # 大乐透
 │   ├── gold/                # 黄金行情
 │   ├── fluxword/            # 流词
-│   └── fluxexam/            # 知岸
+│   └── fluxexam/            # 知岸，含公开首页、学习与个人中心
 │
 ├── server/                  # 公共服务
 │   ├── learning/            # Java 统一构建
@@ -41,7 +41,9 @@ DLT/
 | 大乐透预测、留档和通知 | [modules/dlt](modules/dlt/) | `/dlt/` |
 | 黄金行情、日线和推送 | [modules/gold](modules/gold/) | `/gold/` |
 | 流词账号、词书和复习 | [modules/fluxword](modules/fluxword/) | `/flux-word/` |
-| 知岸行测与申论、备考计划、本机续练、本轮错题订正、阶段复盘与隔日巩固 | [modules/fluxexam](modules/fluxexam/) | `/flux-exam/` |
+| 知岸公开试练、个人中心、行测与申论、备考计划、本机续练、本轮错题订正、阶段复盘与隔日巩固 | [modules/fluxexam](modules/fluxexam/) | `/flux-exam/` |
+
+知岸新增 [公开首页样式](modules/fluxexam/web/landing/) 和 [账号与游客交互](modules/fluxexam/web/account/)，后端 [题库](modules/fluxexam/backend/src/main/java/com/fluxword/exam/catalog/) 管理试练接口。
 
 每个模块按需设置 `backend/`、`web/`、`scripts/`、`tests/`、`docs/`。站点入口是 `main.py`，共用服务在 [server](server/)，全站数据库迁移按编号放在 [deploy/sql](deploy/sql/)。
 
@@ -59,7 +61,7 @@ DLT/
 
 首页「今日概览」展示最近开奖及首版留档核对状态、Au99.99 最近交易日收盘价和较前收涨跌幅。登录学习账号后还能查看流词当日目标、释义与拼写待练量、知岸行测进度和错题数。切回首页标签页时自动更新两张学习卡片，跨过北京时间零点后刷新全部概览。统计以已同步记录为准。
 
-知岸支持考试倒计时、行测与申论每日计划。点击计划进度可以继续练习，展开「近 7 天」可按天或整周复盘。「答题记录」支持单日、近 7 天、近 30 天和全部日期。行测有重复作答时，可对照时段内首次正确率与全部作答正确率。在「错题分布」选中考点后，点「重练错题」即可针对性练习。已完成 023 的站点需在学习库执行 `deploy/sql/024_fluxexam_study_plans.sql`，继续执行 `025_fluxexam_public.sql` 后更新两个服务。
+知岸支持考试倒计时、行测与申论每日计划。点击计划进度可以继续练习，展开「近 7 天」可按天或整周复盘。「答题记录」支持单日、近 7 天、近 30 天和全部日期。行测有重复作答时，可对照时段内首次正确率与全部作答正确率。在「错题分布」选中考点后，点「重练错题」即可针对性练习。已完成 023 的站点需在学习库执行 `deploy/sql/024_fluxexam_study_plans.sql`，继续执行 `025_fluxexam_public.sql` 和 `026_fluxexam_accounts.sql` 后更新两个服务。
 
 首页知岸卡片中带下划线的行测、申论进度可直达当天练习。行测优先接着做当日未完成的计划，跳过当天已在其他练习中做过的题目。申论优先打开当天还未提交的云端草稿。
 

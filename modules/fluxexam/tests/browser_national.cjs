@@ -13,6 +13,7 @@ const [,user,password] = fs.readFileSync('runtime/fluxexam-henan/local-preview.t
     p.on('pageerror', e=>errors.push(e.message));
     p.on('response',r=>{ if (r.status()>=400) console.log(r.status(),r.url().split('/').at(-1)); });
     await p.goto('http://127.0.0.1:8037/flux-exam/');
+    await p.click('#toLogin');
     await p.fill('[name=username]',user);
     await p.fill('[name=password]',password);
     await p.click('#submit');

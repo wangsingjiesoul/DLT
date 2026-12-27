@@ -110,7 +110,7 @@ public class TrainingController {
     @GetMapping("/essays")
     public List<Map<String,Object>> essays(@RequestAttribute("user") User user) {
         return db.queryForList("""
-            SELECT p.id AS paper_id,p.title,p.province,p.exam_year,p.level,q.id,q.position,q.category,q.word_limit,
+            SELECT p.id AS paper_id,p.owner_id IS NOT NULL AS personal,p.title,p.province,p.exam_year,p.level,q.id,q.position,q.category,q.word_limit,
                    left(q.prompt,90) AS preview,coalesce(length(d.body)>0,false) AS draft,
                    EXISTS(SELECT FROM fluxexam_essay_attempts a WHERE a.question_id=q.id AND a.user_id=?) AS done
             FROM fluxexam_essay_papers p JOIN fluxexam_essay_questions q ON p.id=q.paper_id

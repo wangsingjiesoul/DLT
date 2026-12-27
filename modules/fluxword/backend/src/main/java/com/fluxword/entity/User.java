@@ -24,6 +24,11 @@ public class User {
     @Column(unique = true, nullable = false)
     private String email;
 
+    @JsonIgnore
+    private int sessionVersion;
+    @JsonIgnore
+    private boolean suspended;
+    private boolean emailVerified;
     private OffsetDateTime createdAt;
     private OffsetDateTime updatedAt;
 

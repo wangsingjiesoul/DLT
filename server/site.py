@@ -10,6 +10,8 @@ ASSETS = {
     "dlt": ("styles.css", "app.js", "journal.js", "admin.js"),
     "gold": ("styles.css", "gold.js", "gold-history.js"),
     "fluxexam": (
+        "landing/portal.css", "account/portal.js",
+        "landing/river.png",
         "app.js", "training.js", "choice-training.js", "history.js", "round-recovery.js", "study-plan.js",
         "style.css", "training.css", "study-plan.css", "icons.svg",
     ),
