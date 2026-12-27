@@ -34,6 +34,11 @@ header{border-color:#e6ece8}
 #publicTools button{font-size:14px;color:var(--ink);padding:0 12px;border-radius:20px;background:white;border:1px solid #dce8e1}
 #publicTools button:first-child{margin-left:auto;order:5}
 #mobileTabs{display:none}
+#sheetBody summary{font-weight:600;color:var(--ink);cursor:pointer;padding:12px 0;border-top:1px solid var(--line)}
+#sheetBody input[type=checkbox]{width:20px;height:20px}
+#sheetBody .review-body{margin:0}
+#reportChoice,#reportEssay{font-size:13px;color:var(--muted);padding:0 4px}
+.meta{flex-wrap:wrap}
 #studyPlan{background:linear-gradient(90deg,#f9faf2 10%,#f7faf2e8 64%,#f7faf270),url(./river.png) center 62%/cover;border:1px solid #dce6dd;border-radius:16px;color:#224c46;margin-top:14px}
 #studyPlan :is(#countdown,#recentActivity summary,#recentActivity thead th,#recentActivity td,#recentActivity button){color:#144c44}
 #studyPlan :is(#targetDate,#planHint,.daily-goal small,#recentTotals){color:#4a685f}

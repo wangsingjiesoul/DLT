@@ -17,6 +17,7 @@
   <script src="./round-recovery.js" defer></script>
   <script src="./study-plan.js" defer></script>
   <script src="./account/portal.js" defer></script>
+  <script src="./admin/operations.js" defer></script>
 </head>
 <body>
   <header>
@@ -223,6 +224,7 @@
             <div class="meta">
               <span id="position"></span><strong id="topic"></strong>
               <span class="watch"><svg><use href="icons.svg#clock"/></svg><time id="liveTimer">00:00</time></span>
+              <button id="reportChoice">纠错</button>
               <button id="star" aria-pressed="false"><svg><use href="icons.svg#bookmark"/></svg></button>
             </div>
             <p id="planReason" hidden></p>
@@ -311,6 +313,7 @@
             <button id="continueEssay" hidden></button>
           </div>
           <div class="actions">
+            <button id="reportEssay">纠错</button>
             <button id="rewrite" hidden>重新作答</button>
             <button id="essayNext">下一题</button>
           </div>

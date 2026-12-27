@@ -150,7 +150,7 @@ python modules/fluxexam/scripts/import_shenlun.py --username "你的流词用户
 
 先检查 `runtime/fluxexam-national/shenlun/current.json` 和 `review.json`，确认排除原因和题量后再导入。脚本按题号匹配参考作答，按考点和题干推断五类专项。支持离线复核 `python modules/fluxexam/scripts/sync_shenlun.py --offline`。导入命令默认在事务中试跑并回滚，加 `--apply` 才会提交。重复导入跳过已有卷，来源摘要变化或已下架会中止。导入其他账号前请确认资料使用权限。
 
-可选点评在 Java 服务端配置 `FLUXEXAM_REVIEW_ENDPOINT`（完整 HTTPS chat/completions 地址）、`FLUXEXAM_REVIEW_MODEL` 和 `FLUXEXAM_REVIEW_KEY`。三项默认留空。确认使用后才发送题干、个人答卷和参考文字，不发送整套材料或配图，反馈只作练习参考。每个服务实例按账号间隔至少 30 秒，调用可能计费。答题、保存和参考答案不依赖此服务。
+可选点评在 Java 服务端配置 `FLUXEXAM_REVIEW_ENDPOINT`（完整 HTTPS chat/completions 地址）、`FLUXEXAM_REVIEW_MODEL` 和 `FLUXEXAM_REVIEW_KEY`。三项默认留空。确认使用后才发送题干、个人答卷和参考文字，不发送整套材料或配图，反馈只作练习参考。设置 FLUXEXAM_REVIEW_USER_LIMIT、FLUXEXAM_REVIEW_BUDGET_CENTS 和 FLUXEXAM_REVIEW_COST_CENTS，分别限制每日个人次数、全站预算与单次预留金额（分）。金额默认 0 关闭，单次按服务商最大输入输出成本向上估算，同一答卷复用成功结果，失败释放预留。实际账单以服务商为准。答题、保存和参考答案不依赖此服务。
 
 ### 行测
 
@@ -198,3 +198,15 @@ python modules/fluxexam/scripts/import_henan.py --username "你的流词用户�
 学习服务配置 FLUXWORD_MAIL_ENDPOINT 与 FLUXWORD_MAIL_KEY 后，学习账号注册需邮箱验证码。邮件网关接收 HTTPS POST，Bearer 鉴权，JSON 字段为 to、purpose（register、verify 或 reset）和 code，成功返回 2xx。验证码有效期十分钟，五次尝试，一分钟发送间隔。旧账号先登录知岸验证邮箱，重置密码后旧令牌失效。启用时统一通过知岸网页注册，现有流词客户端可用同一账号登录。未接网关时保留原有注册方式。注销需要当前密码和确认文字，同时删除流词与知岸数据。
 
 独立域名的 Nginx 在 http 段引入 deploy/nginx-fluxexam.http.conf，在独立 HTTPS server 段引入 deploy/nginx-fluxexam.locations.conf，调整本机服务端口并将站点来源加入 Java 跨域配置。保留原域名时也需在统一代理的学习接口位置启用同样的限流规则。先检查配置，再重新加载服务。
+
+## 运营与纠错
+
+执行 027 后通过 FLUXEXAM_ADMIN_IDS 配置可信学习账号数字 ID，以英文逗号分隔，重启学习服务。入口为个人中心 → 运营中心。仅授予已确认归属、密码安全且已验证邮箱的账号。停用账号同时影响流词，恢复后需重新登录。运营统计按北京时间计算，回访统计为七天前参与作答且今天再次作答的人数。
+
+从「新建试卷」选择行测或申论，导入纯文字 JSON，填写来源和共享依据，保存草稿。行测格式见本文导入示例，每次新版本换 key。申论示例如下。
+
+```json
+{"title":"社区服务","province":"河南","year":2026,"level":"通用","source":"自编","materials":["材料内容"],"questions":[{"prompt":"概括问题","reference":"要点","category":"归纳概括","wordLimit":150}]}
+```
+
+进入试卷与审核，提交审核后检查内容及授权，再选择发布或退回编辑。公开版本可下架，修订使用新卷，历史记录保留。仅勾选试练的公用行测纯文字卷可用于游客和每日挑战。前台纠错仅上报科目、题号及用户填写的内容，回复在个人中心查询。

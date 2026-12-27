@@ -20,7 +20,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.io.IOException;
-import java.util.concurrent.ConcurrentHashMap;
+import com.fluxword.exam.essay.ReviewBudget;
 import java.util.*;
 
 @RestController
@@ -33,9 +33,10 @@ public class TrainingController {
     @Value("${FLUXEXAM_REVIEW_ENDPOINT:}") private String endpoint;
     @Value("${FLUXEXAM_REVIEW_KEY:}") private String key;
     @Value("${FLUXEXAM_REVIEW_MODEL:}") private String model;
-    private final Map<Long,Long> lastReview = new ConcurrentHashMap<>();
+    private final ReviewBudget budget;
 
-    public TrainingController(JdbcTemplate db, ObjectMapper mapper, HistoryRepository history) {
+    public TrainingController(JdbcTemplate db, ObjectMapper mapper, HistoryRepository history, ReviewBudget budget) {
+        this.budget = budget;
         this.history = history;
         this.db = db;
         this.named = new NamedParameterJdbcTemplate(db);
@@ -237,7 +238,7 @@ public class TrainingController {
     }
 
     private boolean enabled() {
-        return !model.isBlank() && !key.isBlank() &&
+        return budget.enabled() && !model.isBlank() && !key.isBlank() &&
                (endpoint.startsWith("https://") || endpoint.startsWith("http://127.0.0.1:"));
     }
 
@@ -245,11 +246,8 @@ public class TrainingController {
     public Map<String,String> review(@RequestAttribute("user") User user,@PathVariable long attempt) {
         if (!enabled()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
         var item=detail(user,"essay",attempt);
-        long now=System.currentTimeMillis();
-        lastReview.compute(user.getId(),(id,previous)->{
-            if (previous!=null && now-previous<30000) throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS);
-            return now;
-        });
+        var ticket=budget.reserve(user.getId(),attempt);
+        if (ticket.feedback()!=null) return Map.of("comment",ticket.feedback());
         try {
             var data=Map.of("题干",item.get("prompt"),"我的作答",item.get("body"),
                 "参考答案",item.get("reference_text").toString().replaceAll("\\[\\[img:[a-f0-9]{64}\\]\\]","[配图省略]"));
@@ -264,11 +262,14 @@ public class TrainingController {
             if (response.statusCode()!=200) throw new IOException();
             String content=mapper.readTree(response.body()).path("choices").path(0).path("message").path("content").asText("");
             if (content.isBlank()) throw new IOException();
+            budget.complete(attempt,ticket,content);
             return Map.of("comment",content);
         } catch (InterruptedException e) {
+            budget.release(attempt,ticket);
             Thread.currentThread().interrupt();
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
         } catch (IOException | IllegalArgumentException e) {
+            budget.release(attempt,ticket);
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
         }
     }

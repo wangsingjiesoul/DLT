@@ -31,6 +31,7 @@ INCREMENTAL_SQL = (
     "024_fluxexam_study_plans.sql",
     "025_fluxexam_public.sql",
     "026_fluxexam_accounts.sql",
+    "027_fluxexam_operations.sql",
 )
 
 OPTIONAL_SQL = (

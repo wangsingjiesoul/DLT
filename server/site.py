@@ -12,6 +12,7 @@ ASSETS = {
     "fluxexam": (
         "landing/portal.css", "account/portal.js",
         "landing/river.png",
+        "admin/operations.js",
         "app.js", "training.js", "choice-training.js", "history.js", "round-recovery.js", "study-plan.js",
         "style.css", "training.css", "study-plan.css", "icons.svg",
     ),
