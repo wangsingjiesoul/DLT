@@ -24,6 +24,7 @@ from scripts.release_manifest import INCREMENTAL_SQL, OPTIONAL_SQL, RELEASE_FILE
 
 RELEASE_NAME = "dlt-server"
 FEATURES = [
+    "fluxexam-independent-essay-review-retry-after-submission",
     "fluxexam-essay-daily-progress-and-draft-continuation",
     "fluxexam-daily-progress-and-continuation-after-rounds",
     "fluxexam-round-summary-and-resumable-mistake-correction",

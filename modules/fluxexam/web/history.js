@@ -190,7 +190,7 @@ $("retryMistakes").onclick = () => openPractice({fromHistory:true});
 $("historyBack").onclick = backToCatalog;
 $("closeReview").onclick = () => $("reviewDialog").close();
 
-function renderReview(container,item,attempt) {
+function renderReview(container,item,attempt,{showPrompt=true}={}) {
   const pending=[];
   const essay=item.prompt!==undefined;
   const add=(label,value)=>{
@@ -201,7 +201,7 @@ function renderReview(container,item,attempt) {
     container.append(body);
   };
   if (essay) {
-    add("题目",item.prompt);
+    if (showPrompt) add("题目",item.prompt);
     add("我的作答",item.body);
     if (item.reviewEnabled) {
       const button=element("button","AI 辅助点评","primary");

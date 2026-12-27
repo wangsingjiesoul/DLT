@@ -380,18 +380,15 @@ async function displayWriting(i,ignoreLocal=false,rows=writingRows,filter=writin
   rich($("prompt"),q.prompt,w,pending);
   Promise.all(pending).catch(()=>message("题干图片未能加载。"));
   $("answerText").value=w.body;
-  $("answerText").readOnly=!!w.pending;
-  $("submitWriting").textContent=w.pending?"重试提交":"提交并对照";
-  $("saveState").textContent=w.conflict?"发现不同版本":w.pending?"提交未确认":w.dirty?"已恢复本机草稿":w.body?"已恢复云端草稿":"";
+  $("saveState").textContent=w.conflict?"发现不同版本":w.dirty?"已恢复本机草稿":w.body?"已恢复云端草稿":"";
+  updateSubmissionControls(w);
   $("conflict").hidden=!w.conflict;
   $("essayClock").textContent=durationText(w.elapsed);
-  $("pauseWriting").hidden=false;
   $("pauseWriting").replaceChildren(icon("pause"));
   $("pauseWriting").title="暂停计时";
   $("pauseWriting").setAttribute("aria-label","暂停计时");
   $("essayNext").textContent=i===writingRows.length-1?"返回题库首页":"下一题";
   $("comparison").hidden=$("rewrite").hidden=true;
-  $("mark").hidden=$("unmark").hidden=false;
   $("editArea").hidden=false;
   $("writing").hidden=false;
   $("catalog").hidden=true;
@@ -469,46 +466,86 @@ $("discard").onclick=()=>run(async()=>{
   await displayWriting(writingIndex,true);
 });
 $("rewrite").onclick=()=>run(()=>displayWriting(writingIndex,true));
+
+function updateSubmissionControls(w) {
+  const pending=!!w.pending;
+  $("answerText").readOnly=pending || w.paused;
+  $("submitWriting").textContent=pending?"重试提交":"提交并对照";
+  $("pauseWriting").hidden=$("saveWriting").hidden=$("mark").hidden=$("unmark").hidden=pending;
+  if (pending) $("saveState").textContent="提交未确认";
+}
+
+function showSubmittedEssay(w,attempt) {
+  const eventId=w.pending.eventId;
+  w.submitted=true;
+  w.pending=null;
+  try {
+    const key=draftKey(w.id);
+    // Another tab may already have started a new draft for this question.
+    if (JSON.parse(localStorage.getItem(key))?.pending?.eventId===eventId) localStorage.removeItem(key);
+  } catch {}
+
+  $("essayClock").textContent=durationText(w.elapsed);
+  $("pauseWriting").hidden=$("editArea").hidden=$("mark").hidden=$("unmark").hidden=true;
+  const comparison=$("comparison");
+  comparison.hidden=$("rewrite").hidden=false;
+  const review=element("div","");
+  const status=element("p","");
+  status.setAttribute("role","status");
+  const retry=element("button","重新加载参考答案","primary");
+  review.append(element("h3","我的作答"),element("div",w.body,"review-body"),status,retry);
+  comparison.replaceChildren(element("p","已提交 · 用时 "+durationText(w.elapsed),"success"),review);
+  studyPlan.essayResult(writingRows.length===1 && !writingFilter);
+  if (writingFilter && writingIndex===writingRows.length-1) {
+    const again=element("button","再随机一组","reroll");
+    again.onclick=()=>configureDraw(writingFilter);
+    comparison.append(again);
+  }
+  async function loadReview() {
+    retry.hidden=true;
+    status.textContent="正在加载参考答案…";
+    try {
+      const detail=await api("exam/history/essay/"+attempt);
+      if (writing!==w) return;
+      const content=element("div","");
+      renderReview(content,detail,attempt,{showPrompt:false});
+      review.replaceWith(content);
+    } catch {
+      status.textContent="参考答案暂时无法读取，答卷已保存。";
+      retry.hidden=false;
+    }
+  }
+  retry.onclick=loadReview;
+  loadReview();
+  comparison.scrollIntoView({block:"start"});
+}
+
 $("submitWriting").onclick=()=>run(async()=>{
   const w=writing;
   clearTimeout(w.defer);
   stopClock(w);
+  let result;
   try {
     if(w.saving) await w.saving;
     if(w.conflict) throw new Error("请先解决草稿冲突");
     w.pending ??= {eventId:crypto.randomUUID(),body:w.body,elapsedMs:w.elapsed,marks:w.marks,version:w.version};
     remember(w);
     $("answerText").readOnly=true;
-    const result=await api("exam/essays/"+w.id,w.pending);
-    const detail=await api("exam/history/essay/"+result.attempt);
-    w.pending=null;
-    w.submitted=true;
-    localStorage.removeItem(draftKey(w.id));
-    $("essayClock").textContent=durationText(w.elapsed);
-    $("pauseWriting").hidden=$("editArea").hidden=$("mark").hidden=$("unmark").hidden=true;
-    $("comparison").hidden=$("rewrite").hidden=false;
-    $("comparison").replaceChildren(element("p","已提交 · 用时 "+durationText(w.elapsed),"success"));
-    renderReview($("comparison"),detail,result.attempt);
-    studyPlan.essayResult(writingRows.length===1 && !writingFilter);
-    if (writingFilter && writingIndex===writingRows.length-1) {
-      const again=element("button","再随机一组","reroll");
-      again.onclick=()=>configureDraw(writingFilter);
-      $("comparison").append(again);
-    }
-    $("comparison").scrollIntoView({block:"start"});
+    result=await api("exam/essays/"+w.id,w.pending);
   } catch (error) {
     if(error.status===409) {
       w.pending=null;
       remember(w);
       w.conflict=true;
       $("conflict").hidden=false;
-      $("answerText").readOnly=false;
+      $("saveState").textContent="草稿版本冲突";
       wordCount();
     }
-    $("submitWriting").textContent=w.pending?"重试提交":"提交并对照";
+    updateSubmissionControls(w);
     startClock(w);
     throw error;
   }
+  showSubmittedEssay(w,result.attempt);
 });
 setInterval(()=>{
   if (writing) $("essayClock").textContent=durationText(elapsedWriting(writing));

@@ -150,9 +150,48 @@ const dir='runtime/fluxexam-national/shenlun/';
     await ready('writing');
     assert.equal(await p.inputValue('#answerText'),answer);
     assert(await p.locator('#passage mark').count()>0);
+    const submissions=[];
+    const reviews=[];
+    const trackEssay=request=>{
+      if (/\/exam\/essays\/\d+$/.test(request.url()) && request.method()==='POST') {
+        const data=request.postDataJSON();
+        if (data.eventId) submissions.push(data);
+      }
+      if (/\/exam\/history\/essay\/\d+$/.test(request.url())) reviews.push(request.url());
+    };
+    p.on('request',trackEssay);
+    // The server accepts the answer, but the first response is lost.
+    let accepted;
+    await p.route('**/exam/essays/*',async route=>{
+      const response=await route.fetch();
+      accepted=await response.json();
+      await route.abort();
+    },{times:1});
     await click('#submitWriting');
-    await p.waitForSelector('#comparison:visible');
-    assert((await p.textContent('#comparison')).includes(answer));
+    await p.getByRole('button',{name:'重试提交'}).waitFor();
+    assert(accepted.attempt);
+    assert(await p.isHidden('#mark'));
+    assert(await p.isHidden('#saveWriting'));
+    assert.equal(reviews.length,0);
+
+    // Once confirmed, only the review request should be retried.
+    await p.route('**/exam/history/essay/*',route=>route.abort(),{times:1});
+    await click('#submitWriting');
+    const retry=p.getByRole('button',{name:'重新加载参考答案'});
+    await retry.waitFor();
+    assert(await p.isHidden('#editArea'));
+    assert.equal(await p.textContent('#comparison .review-body'),answer);
+    assert.equal(await p.evaluate(()=>localStorage.getItem(draftKey(writing.id))),null);
+    await retry.click();
+    await p.locator('#comparison h3').filter({hasText:'参考答案与解析'}).waitFor();
+    p.off('request',trackEssay);
+    assert.equal(await p.locator('#comparison h3').filter({hasText:'题目'}).count(),0);
+    assert.equal(await p.locator('#comparison h3').filter({hasText:'我的作答'}).count(),1);
+    assert.equal(submissions.length,2);
+    assert.deepEqual(submissions[0],submissions[1]);
+    assert.equal(reviews.length,2);
+    assert(reviews[0].endsWith('/'+accepted.attempt));
+    assert.equal(reviews[0],reviews[1]);
     await click('#essayBack');
     await ready('catalog');
     await click('#records');
@@ -161,6 +200,7 @@ const dir='runtime/fluxexam-national/shenlun/';
     await click('.record:first-child');
     await p.waitForSelector('#reviewDialog[open]');
     assert((await p.textContent('#reviewContent')).includes(answer));
+    assert((await p.textContent('#reviewContent')).includes('题目'));
     await click('#closeReview');
     await click('#historyBack');
     await ready('catalog');
