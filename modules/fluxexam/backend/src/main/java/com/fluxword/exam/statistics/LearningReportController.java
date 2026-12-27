@@ -1,12 +1,8 @@
 package com.fluxword.exam.statistics;
 
 import com.fluxword.entity.User;
-import com.fluxword.exam.StudyPlanService;
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
 import java.time.*;
 import java.util.*;
 
@@ -14,33 +10,10 @@ import java.util.*;
 @RequestMapping("/api/exam/report")
 public class LearningReportController {
     private final JdbcTemplate db;
-    private final StudyPlanService plans;
     private static final ZoneId ZONE=ZoneId.of("Asia/Shanghai");
 
-    public LearningReportController(JdbcTemplate db,StudyPlanService plans) {
+    public LearningReportController(JdbcTemplate db) {
         this.db=db;
-        this.plans=plans;
-    }
-
-    public record Profile(String direction,String region,int minutes,String foundation,LocalDate examDate,long version) {}
-
-    @Transactional
-    @PostMapping
-    public StudyPlanService.Plan route(@RequestAttribute("user") User user,@RequestBody Profile profile) {
-        if (profile.direction()==null || !List.of("国考","省考","其他").contains(profile.direction())
-            || profile.foundation()==null || !List.of("入门","进阶","冲刺").contains(profile.foundation())
-            || profile.version()<0 || profile.minutes()<5 || profile.minutes()>480 || profile.region()==null || profile.region().length()>30
-            || profile.examDate()!=null && (profile.examDate().getYear()<1 || profile.examDate().getYear()>9999))
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-        int essays=profile.minutes()>=45 ? 1 : 0;
-        int minutes=profile.minutes()-essays*25;
-        int choices=Math.min(200,minutes/(profile.foundation().equals("入门") ? 3 : 2));
-        db.update("""
-            INSERT INTO fluxexam_profiles(user_id,direction,region,minutes,foundation) VALUES (?,?,?,?,?)
-            ON CONFLICT(user_id) DO UPDATE SET direction=excluded.direction,region=excluded.region,
-                minutes=excluded.minutes,foundation=excluded.foundation,updated_at=now()
-            """,user.getId(),profile.direction(),profile.region(),profile.minutes(),profile.foundation());
-        return plans.save(user.getId(),new StudyPlanService.Settings(profile.examDate(),choices,essays,profile.version()));
     }
 
     @GetMapping

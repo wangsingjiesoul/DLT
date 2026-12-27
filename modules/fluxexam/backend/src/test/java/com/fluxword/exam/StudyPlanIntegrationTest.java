@@ -1,5 +1,9 @@
 package com.fluxword.exam;
 
+import com.fluxword.entity.User;
+import com.fluxword.exam.StudyRouteController.Capacity;
+import com.fluxword.exam.StudyRouteController.Goals;
+import com.fluxword.exam.StudyRouteController.Route;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -22,12 +26,47 @@ class StudyPlanIntegrationTest {
     @Autowired JdbcTemplate db;
     @Autowired PracticeRepository practice;
     @Autowired StudyPlanService plans;
+    @Autowired StudyRouteController routes;
 
     private static final ZoneId BEIJING = ZoneId.of("Asia/Shanghai");
 
     private long account() {
         return db.queryForObject("INSERT INTO fluxword_users(username,password) VALUES (?,'test') RETURNING id",
                 Long.class, UUID.randomUUID().toString());
+    }
+
+    @Test void routeBudgetOnlyReservesTimeForAvailableEssays() {
+        var full = new Capacity(500, true);
+        assertThat(StudyRouteController.recommend(44, "入门", full)).isEqualTo(new Goals(14, 0));
+        assertThat(StudyRouteController.recommend(45, "入门", full)).isEqualTo(new Goals(6, 1));
+        assertThat(StudyRouteController.recommend(60, "进阶", full)).isEqualTo(new Goals(17, 1));
+        assertThat(StudyRouteController.recommend(480, "冲刺", full)).isEqualTo(new Goals(200, 1));
+        assertThat(StudyRouteController.recommend(60, "进阶", new Capacity(50, false))).isEqualTo(new Goals(30, 0));
+        assertThat(StudyRouteController.recommend(90, "入门", new Capacity(12, true))).isEqualTo(new Goals(12, 1));
+    }
+
+    @Test void sameGoalsCannotOverwriteAnotherRouteAndExactRetriesKeepTheVersion() {
+        var user = new User();
+        user.setId(account());
+        var request = new Route("省考", "河南", 60, "入门", null, 0L, null);
+        var saved = routes.route(user, request);
+        assertThat(routes.route(user, request).settings()).isEqualTo(saved.settings());
+        var stale = new Route("国考", "", 60, "入门", null, 0L, null);
+        assertThatThrownBy(() -> routes.route(user, stale))
+                .isInstanceOf(ResponseStatusException.class).hasMessageContaining("409");
+        var editor = routes.editor(user);
+        assertThat(editor.profile().region()).isEqualTo("河南");
+        assertThat(editor.settings().version()).isOne();
+    }
+
+    @Test void changedQuestionSupplyRequiresANewPreview() {
+        var user = new User();
+        user.setId(account());
+        var request = new Route("省考", "", 5, "入门", null, 0L, new Goals(2, 0));
+        assertThatThrownBy(() -> routes.route(user, request))
+                .isInstanceOf(ResponseStatusException.class).hasMessageContaining("409");
+        assertThat(routes.editor(user).settings().version()).isZero();
+        assertThat(routes.editor(user).profile()).isNull();
     }
 
     @Test void countdownHandlesExamDayAndPastDates() {
@@ -68,6 +107,12 @@ class StudyPlanIntegrationTest {
             INSERT INTO fluxexam_essay_questions(paper_id,position,category,prompt,reference_text)
             SELECT id,1,'归纳概括','题干','参考' FROM paper RETURNING id
             """, Long.class, uid);
+        var owner = new User();
+        owner.setId(uid);
+        var other = new User();
+        other.setId(account());
+        assertThat(routes.editor(owner).capacity()).isEqualTo(new Capacity(1, true));
+        assertThat(routes.editor(other).capacity()).isEqualTo(new Capacity(0, false));
         db.update("INSERT INTO fluxexam_essay_drafts(user_id,question_id,body) VALUES (?,?,'草稿')",uid,essay);
         assertThat(plans.read(uid).essays()).isZero();
         assertThat(plans.read(uid).nextEssay().id()).isEqualTo(essay);
@@ -96,6 +141,7 @@ class StudyPlanIntegrationTest {
         assertThat(recent).extracting(StudyPlanService.DailyActivity::essays).containsExactly(1,0,0,0,0,1,1);
         assertThat(plans.read(account()).recent()).allMatch(day -> day.choices()==0 && day.essays()==0);
         db.update("UPDATE fluxexam_papers SET published=false WHERE id=?", paper);
+        assertThat(routes.editor(owner).capacity()).isEqualTo(new Capacity(0, true));
         assertThat(plans.read(uid).recent()).allMatch(day -> day.choices()==0);
         assertThat(plans.read(uid).essays()).isOne();
     }

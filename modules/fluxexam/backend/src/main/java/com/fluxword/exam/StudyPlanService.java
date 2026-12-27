@@ -26,7 +26,7 @@ public class StudyPlanService {
         this.db = db;
     }
 
-    private Settings settings(long userId) {
+    Settings settings(long userId) {
         return db.query("""
             SELECT exam_date, choice_goal, essay_goal, version
             FROM fluxexam_study_plans WHERE user_id=?
@@ -98,6 +98,12 @@ public class StudyPlanService {
 
     @Transactional
     public Plan save(long userId, Settings input) {
+        updateSettings(userId, input);
+        return read(userId);
+    }
+
+    // The route editor shares this version with manual edits. Only a new version may write a profile.
+    boolean updateSettings(long userId, Settings input) {
         int changed;
         if (input.version() == 0) {
             changed = db.update("""
@@ -115,6 +121,6 @@ public class StudyPlanService {
             Settings expected = new Settings(input.examDate(), input.choiceGoal(), input.essayGoal(), input.version()+1);
             if (!expected.equals(settings(userId))) throw new ResponseStatusException(HttpStatus.CONFLICT);
         }
-        return read(userId);
+        return changed == 1;
     }
 }
