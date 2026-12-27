@@ -6,7 +6,8 @@ const [,username,password] = fs.readFileSync('runtime/fluxexam-henan/local-previ
 const dir='runtime/fluxexam-national/shenlun/';
 (async()=>{
   const browser=await chromium.launch({channel:'msedge',headless:true});
-  const p=await browser.newPage({viewport:{width:1366,height:900}});
+  const context=await browser.newContext({viewport:{width:1366,height:900}});
+  const p=await context.newPage();
   p.setDefaultTimeout(12000);
   const errors=[];
   p.on('pageerror',e=>{errors.push(e.message);console.log(e.message);});
@@ -180,6 +181,21 @@ const dir='runtime/fluxexam-national/shenlun/';
     assert(await p.isHidden('#saveWriting'));
     assert.equal(reviews.length,0);
 
+    const reopenDraft=async label=>{
+      await p.reload();
+      await ready('catalog');
+      await click('[data-course=essay]');
+      await p.waitForSelector('[data-course=essay][aria-pressed=true]');
+      await ready('catalog');
+      await p.locator('#draftList button').filter({hasText:label}).first().click();
+      await ready('writing');
+    };
+    await reopenDraft('提交待确认');
+    assert.equal(await p.inputValue('#answerText'),answer);
+    assert(await p.locator('#answerText').evaluate(el=>el.readOnly));
+    assert.equal(await p.textContent('#submitWriting'),'重试提交');
+    assert(await p.locator('#passage mark').count()>0);
+
     // Once confirmed, only the review request should be retried.
     await p.route('**/exam/history/essay/*',route=>route.abort(),{times:1});
     await click('#submitWriting');
@@ -187,7 +203,7 @@ const dir='runtime/fluxexam-national/shenlun/';
     await retry.waitFor();
     assert(await p.isHidden('#editArea'));
     assert.equal(await p.textContent('#comparison .review-body'),answer);
-    assert.equal(await p.evaluate(()=>localStorage.getItem(draftKey(writing.id))),null);
+    assert.equal(await p.evaluate(()=>localStorage.getItem("fluxexam:essay:"+accountId+":"+writing.id)),null);
     await retry.click();
     await p.locator('#comparison h3').filter({hasText:'参考答案与解析'}).waitFor();
     p.off('request',trackEssay);
@@ -198,6 +214,106 @@ const dir='runtime/fluxexam-national/shenlun/';
     assert.equal(reviews.length,2);
     assert(reviews[0].endsWith('/'+accepted.attempt));
     assert.equal(reviews[0],reviews[1]);
+
+    // A failed save must remain reachable even when the server has no draft body.
+    await click('#rewrite');
+    await ready('writing');
+    const draft='断网期间的本机草稿';
+    const localBody=()=>p.evaluate(()=>JSON.parse(localStorage.getItem("fluxexam:essay:"+accountId+":"+writing.id))?.body);
+    const offline=route=>route.request().method()==='POST' ? route.abort() : route.continue();
+    await p.route('**/exam/essays/*',offline);
+    await p.fill('#answerText',draft);
+    await click('#saveWriting');
+    await ready('writing');
+    assert.equal(await localBody(),draft);
+    // Even a valid local copy from a different account must not appear in this list.
+    const foreignKey=await p.evaluate(()=>{
+      const other=essayRows.find(q=>q.id!==writing.id);
+      const key="fluxexam:essay:other:"+other.id;
+      localStorage.setItem(key,localStorage.getItem("fluxexam:essay:"+accountId+":"+writing.id));
+      return key;
+    });
+    await reopenDraft('本机草稿');
+    assert.equal(await p.locator('#draftList button').count(),1);
+    await p.evaluate(key=>localStorage.removeItem(key),foreignKey);
+    await p.unroute('**/exam/essays/*',offline);
+    assert.equal(await p.inputValue('#answerText'),draft);
+    const updateCloud=body=>p.evaluate(async body=>{
+      const path='exam/essays/'+writing.id;
+      const {version}=await api(path);
+      return api(path,{body,version,elapsedMs:65000,marks:[]});
+    },body);
+    const choose=async id=>{
+      p.once('dialog',dialog=>dialog.accept());
+      await click('#'+id);
+      await ready('writing');
+    };
+    const cloud='另一台设备的草稿\n<原文>';
+    await updateCloud(cloud);
+    await click('#saveWriting');
+    await ready('writing');
+    assert.equal(await p.textContent('#cloudBody'),cloud);
+    assert.match(await p.textContent('#cloudSummary'),/0 处标注 · 01:05/);
+    assert(await p.isDisabled('#saveWriting'));
+    assert(await p.isDisabled('#submitWriting'));
+    const edited=draft+'，冲突后继续补充的内容';
+    await p.fill('#answerText',edited);
+    await reopenDraft('本机草稿');
+    assert.equal(await p.inputValue('#answerText'),edited);
+    assert.equal(await p.textContent('#cloudBody'),cloud);
+    assert(await p.isVisible('#conflict'));
+    await p.setViewportSize({width:320,height:700});
+    await p.locator('#conflict').scrollIntoViewIfNeeded();
+    await fits();
+    await snap('conflict');
+    await p.route('**/exam/essays/*',r=>r.abort(),{times:1});
+    await click('#readCloud');
+    await p.locator('#cloudSummary').filter({hasText:'读取失败'}).waitFor();
+    assert(await p.isDisabled('#discard'));
+    assert(await p.isDisabled('#restore'));
+    await click('#readCloud');
+    await p.waitForSelector('#restore:enabled');
+    assert.equal(await p.textContent('#cloudBody'),cloud);
+    await p.route('**/exam/essays/*',r=>r.abort(),{times:1});
+    await choose('discard');
+    assert.equal(await localBody(),edited);
+    await updateCloud('更新后的云端稿');
+    await choose('discard');
+    assert.equal(await p.textContent('#cloudBody'),'更新后的云端稿');
+    assert.equal(await localBody(),edited);
+    // An older tab must leave a newer local draft intact, including during pagehide.
+    const otherTab=await context.newPage();
+    await otherTab.goto(p.url());
+    await otherTab.waitForSelector('#catalog:not([inert])');
+    await otherTab.click('[data-course=essay]');
+    await otherTab.locator('#draftList button').filter({hasText:'本机草稿'}).click();
+    await otherTab.fill('#answerText','另一标签页刚写的内容');
+    await otherTab.close();
+    await choose('discard');
+    assert.equal(await localBody(),'另一标签页刚写的内容');
+    assert(await p.isVisible('#conflict'));
+    await reopenDraft('本机草稿');
+    assert.equal(await p.inputValue('#answerText'),'另一标签页刚写的内容');
+    await choose('discard');
+    assert.equal(await p.inputValue('#answerText'),'更新后的云端稿');
+    assert.equal(await localBody(),undefined);
+    assert(await p.isHidden('#conflict'));
+
+    // A newer version after preview must also prevent a stale overwrite.
+    await updateCloud('更新三');
+    await p.fill('#answerText',edited);
+    await click('#submitWriting');
+    await ready('writing');
+    assert.equal(await p.textContent('#cloudBody'),'更新三');
+    await updateCloud('更新四');
+    await choose('restore');
+    assert.equal(await p.textContent('#cloudBody'),'更新四');
+    assert.equal(await localBody(),edited);
+    await choose('restore');
+    assert(await p.isHidden('#conflict'));
+    assert.equal(await p.evaluate(async()=>(await api('exam/essays/'+writing.id)).body),edited);
+    assert.equal(await localBody(),undefined);
+    await p.setViewportSize({width:1366,height:900});
     await click('#essayBack');
     await ready('catalog');
     await click('#records');
@@ -227,7 +343,7 @@ const dir='runtime/fluxexam-national/shenlun/';
     await p.setViewportSize({width:320,height:700});
     await fits();
     assert.deepEqual(errors,[]);
-    console.log('OK: multi-region draw, single and last return, timing, draft, marks, submission, history, mobile');
+    console.log('OK: multi-region draw, single and last return, timing, offline draft, conflict, marks, pending submission, history, mobile');
   } catch(error) {
     await snap('failed');
     console.log('notice',await p.textContent('#notice'));

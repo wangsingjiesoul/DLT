@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="./dashboard/study.css">
   <script src="./app.js" defer></script>
   <script src="./training.js" defer></script>
+  <script src="./essay-drafts.js" defer></script>
   <script src="./choice-training.js" defer></script>
   <script src="./history.js" defer></script>
   <script src="./round-recovery.js" defer></script>
@@ -309,7 +310,19 @@
           <div id="editArea">
             <textarea id="answerText" aria-label="申论作答" maxlength="12000" placeholder="在此作答"></textarea>
             <div class="writing-bar"><span id="saveState" role="status"></span><span id="words"></span></div>
-            <div id="conflict" hidden><button id="restore">保留本机稿</button><button id="discard">使用云端稿</button></div>
+            <section id="conflict" aria-labelledby="conflictTitle" hidden>
+              <div class="writing-bar">
+                <h3 id="conflictTitle">请选择要保留的版本</h3>
+                <button id="readCloud">刷新云端稿</button>
+              </div>
+              <p>上方是本机稿，可复制下方内容到编辑框合并。</p>
+              <div id="cloudSummary" role="status"></div>
+              <div id="cloudBody" tabindex="0" aria-label="云端正文"></div>
+              <div class="draft-actions">
+                <button id="restore">保留本机稿</button>
+                <button id="discard">使用云端稿</button>
+              </div>
+            </section>
             <div class="actions">
               <button id="saveWriting">保存草稿</button>
               <button class="primary" id="submitWriting">提交并对照</button>

@@ -57,7 +57,7 @@ DLT/
 - FluxWord：7,731 个共享词条，四本词书（高中 3,743 / 四级 4,544 / 六级 3,991 / 考研 5,047），账号、词书订阅和个人学习进度均使用 `fluxword_` 表；网页可选词书加入学习。
 - 黄金：PostgreSQL 日线 OHLC、K 线/收盘线切换、放大、缩放和平移；正式服务自动补数，每小时复查、失败十五分钟重试，规则见 [采集说明](modules/gold/docs/gold-history-ingestion.md)；小时推送状态存入 `gold_` 表。
 
-- [知岸 · FluxExam](modules/fluxexam/docs/fluxexam.md) 支持全国行测与申论，默认河南。可按地区、题型随机抽题，查看答题用时，保存申论草稿和材料标注。复用流词账号及 `fluxexam_` 表。
+- [知岸 · FluxExam](modules/fluxexam/docs/fluxexam.md) 支持全国行测与申论，默认河南。可按地区、题型随机抽题，查看答题用时，保存[申论草稿和材料标注](modules/fluxexam/web/essay-drafts.js)。在「我的草稿」找回本机稿或重试待确认的交卷，版本冲突时可对照云端原文。复用流词账号及 `fluxexam_` 表。
 
 网页路由为 `/`、`/dlt/`、`/flux-word/`、`/gold/`、`/flux-exam/`。流词与知岸 API 由 Nginx 转发到同一个 Java 服务。
 

@@ -49,9 +49,18 @@ for (const button of document.querySelectorAll("[data-course]")) {
 
 function renderEssayCatalog() {
   const visible=essayRows.filter(row=>!province || province===row.province);
-  const drafts=visible.filter(row=>row.draft);
+  const local=essayDrafts.catalog();
+  const pending=q=>local.get(q.id)===true;
+  const draftLabel=q=>{
+    if (pending(q)) return "提交待确认";
+    if (local.has(q.id)) return "本机草稿";
+    return q.draft ? "云端草稿" : "";
+  };
+  const drafts=visible.filter(draftLabel);
+  drafts.sort((a,b)=>Number(pending(b))-Number(pending(a)));
   $("draftList").replaceChildren(...drafts.map(q=>{
     const b=element("button",q.title+" · 第 "+q.position+" 题","entry");
+    b.append(element("span",draftLabel(q),pending(q) ? "pending-draft" : ""));
     b.onclick=()=>openEssay([q]);
     return b;
   }));
@@ -65,7 +74,7 @@ function renderEssayCatalog() {
     const label=element("span","");
     label.append(element("strong",kind),element("small",rows[0].title));
     const progress=element("span",rows.filter(q=>q.done).length+" / "+rows.length+" 题","subject-progress");
-    const draftCount=rows.filter(q=>q.draft).length;
+    const draftCount=rows.filter(draftLabel).length;
     head.append(icon("pencil"),label,progress,element("span",draftCount ? draftCount+" 份草稿" : "","accuracy"),icon("chevron-right"));
     const items=element("div","","points");
     const populate=()=>{
@@ -79,7 +88,8 @@ function renderEssayCatalog() {
         const matching=rows.filter(q=>(q.title+q.preview).includes(search.value.trim()));
         buttons.replaceChildren(...matching.map(q=>{
           const b=element("button","","essay-link");
-          b.append(element("strong",q.title+" · 第 "+q.position+" 题"+(q.draft?" · 草稿":q.done?" · 已做":"")),
+          const status=draftLabel(q) || (q.done ? "已做" : "");
+          b.append(element("strong",q.title+" · 第 "+q.position+" 题"+(status ? " · "+status : "")),
             element("small",q.preview.slice(0,64)));
           b.onclick=()=>openEssay([q]);
           return b;
@@ -215,7 +225,6 @@ $("startDraw").onclick=async()=>{
 $("again").onclick=()=>configureDraw(selection.random);
 
 let writing=null, writingRows=[], writingIndex=0, writingFilter=null;
-const draftKey=id=>"fluxexam:essay:"+accountId+":"+id;
 const elapsedWriting=w=>Math.min(86400000,Math.round(w.elapsed+(w.started==null?0:performance.now()-w.started)));
 function stopClock(w) {
   w.elapsed=elapsedWriting(w);
@@ -228,58 +237,8 @@ function wordCount() {
   const length=Array.from($("answerText").value.replace(/\s/g,"")).length;
   $("words").textContent=length+(writing.word_limit?" / "+writing.word_limit:"")+" 字";
   $("words").classList.toggle("incorrect",!!writing.word_limit && length>writing.word_limit);
+  $("saveWriting").disabled=!!writing.conflict;
   $("submitWriting").disabled=length===0 || !!writing.conflict;
-}
-function remember(w) {
-  if (!w || w.submitted || w.conflict) return;
-  try {
-    localStorage.setItem(draftKey(w.id),JSON.stringify({
-      version:w.version,body:w.body,marks:w.marks,elapsed_ms:elapsedWriting(w),pending:w.pending
-    }));
-  } catch {
-    $("saveState").textContent="本机存储不可用，请保存至云端";
-  }
-}
-function markDirty() {
-  const w=writing;
-  if (!w || w.submitted || w.pending) return;
-  w.body=$("answerText").value;
-  w.dirty=true;
-  w.change++;
-  wordCount();
-  if (w.conflict) return;
-  remember(w);
-  $("saveState").textContent="保存中…";
-  clearTimeout(w.defer);
-  w.defer=setTimeout(()=>saveDraft(w).catch(()=>{}),850);
-}
-async function saveDraft(w) {
-  clearTimeout(w.defer);
-  if (w.saving) await w.saving;
-  if (w.conflict) throw new Error("请先解决草稿冲突");
-  if (w.pending || w.submitted || (!w.dirty && !w.body && !w.marks.length)) return;
-  const change=w.change;
-  const data={body:w.body,marks:w.marks,version:w.version,elapsedMs:elapsedWriting(w)};
-  w.saving=api("exam/essays/"+w.id,data).then(result=>{
-    w.version=result.version;
-    if (change===w.change) {
-      w.dirty=false;
-      try { localStorage.removeItem(draftKey(w.id)); } catch {}
-      if (w===writing) $("saveState").textContent="已保存";
-    } else remember(w);
-  }).catch(error=>{
-    remember(w);
-    if (w===writing) {
-      $("saveState").textContent=error.status===409?"草稿版本冲突":"云端保存失败，请重试";
-      if (error.status===409) {
-        w.conflict=true;
-        $("conflict").hidden=false;
-        wordCount();
-      }
-    }
-    throw error;
-  }).finally(()=>{w.saving=null;});
-  await w.saving;
 }
 function displayPane(reading) {
   $("readPane").setAttribute("aria-pressed",reading);
@@ -330,7 +289,7 @@ $("mark").onclick=()=>{
   writing.marks.push({material:Number($("materialNo").value),start,end:start+range.toString().length});
   message();
   renderMaterial();
-  markDirty();
+  essayDrafts.markDirty();
 };
 function sortedInPassage(selected) {
   return $("passage").contains(selected.anchorNode) && $("passage").contains(selected.focusNode);
@@ -339,13 +298,14 @@ $("unmark").onclick=()=>{
   const pos=writing.marks.findLastIndex(m=>m.material===Number($("materialNo").value));
   if(pos>=0) writing.marks.splice(pos,1);
   renderMaterial();
-  markDirty();
+  essayDrafts.markDirty();
 };
 
-async function displayWriting(i,ignoreLocal=false,rows=writingRows,filter=writingFilter) {
+async function displayWriting(i,discarding=null,rows=writingRows,filter=writingFilter) {
   const q=await api("exam/essays/"+rows[i].id);
   // Keep the submitted answer and its navigation intact until the next question loads.
   if (returning) return;
+  if (discarding && !essayDrafts.acceptCloud(discarding,q)) return;
   if (rows !== writingRows) {
     writingRows=rows;
     writingFilter=filter;
@@ -357,18 +317,7 @@ async function displayWriting(i,ignoreLocal=false,rows=writingRows,filter=writin
   const w={...q,essay:true,materials:JSON.parse(q.materials),marks:JSON.parse(q.marks),
     elapsed:q.elapsed_ms,started:null,change:0,dirty:false,submitted:false,paused:false};
   writing=w;
-  let local;
-  try { local=JSON.parse(localStorage.getItem(draftKey(q.id))); } catch {}
-  const sameDraft=local && local.body===q.body && local.marks?.length===w.marks.length &&
-    w.marks.every((m,i)=>["material","start","end"].every(k=>m[k]===local.marks[i][k]));
-  if (local && !ignoreLocal && (local.pending || !sameDraft || local.elapsed_ms>w.elapsed)) {
-    w.body=local.body;
-    w.marks=local.marks;
-    w.elapsed=local.elapsed_ms;
-    w.pending=local.pending;
-    w.dirty=true;
-    w.conflict=!local.pending && local.version!==q.version && !sameDraft;
-  }
+  essayDrafts.restore(w,q);
   $("essayJump").value=i;
   $("essayTitle").textContent=q.title;
   $("essayOrigin").textContent="第 "+q.position+" 题 / "+q.category+(q.shared?" / 共享练习":" / 个人题库");
@@ -383,7 +332,6 @@ async function displayWriting(i,ignoreLocal=false,rows=writingRows,filter=writin
   $("answerText").value=w.body;
   $("saveState").textContent=w.conflict?"发现不同版本":w.dirty?"已恢复本机草稿":w.body?"已恢复云端草稿":"";
   updateSubmissionControls(w);
-  $("conflict").hidden=!w.conflict;
   $("essayClock").textContent=durationText(w.elapsed);
   $("pauseWriting").replaceChildren(icon("pause"));
   $("pauseWriting").title="暂停计时";
@@ -402,7 +350,7 @@ async function startEssay(rows,filter=null) {
   if (!rows.length || rows.some(q=>!q)) throw new Error("试卷已更新，请刷新题库");
   const first=$("writing").hidden;
   if (first) homeScroll=window.scrollY;
-  await displayWriting(0,false,rows,filter);
+  await displayWriting(0,null,rows,filter);
   if (first && !returning) history.pushState({practice:true},"",location.pathname);
 }
 function openEssay(rows,filter=null) {
@@ -414,7 +362,7 @@ function nextWriting(i) {
   run(async()=>{
     stopClock(w);
     try {
-      await saveDraft(w);
+      await essayDrafts.save(w);
       await displayWriting(i);
     } finally { if(w===writing) startClock(w); }
   });
@@ -427,9 +375,9 @@ function leaveEssay() {
   const w=writing;
   if (!w) return;
   stopClock(w);
-  if(w.dirty || w.body) remember(w);
+  if(w.dirty || w.body) essayDrafts.remember(w);
   run(async()=>{
-    try { await saveDraft(w); }
+    try { await essayDrafts.save(w); }
     catch (e) {
       history.pushState({practice:true},"",location.pathname);
       startClock(w);
@@ -439,8 +387,7 @@ function leaveEssay() {
     returning=true;
   });
 }
-$("answerText").oninput=markDirty;
-$("saveWriting").onclick=()=>run(()=>saveDraft(writing));
+$("saveWriting").onclick=()=>run(()=>essayDrafts.save(writing));
 $("pauseWriting").onclick=()=>{
   const w=writing;
   w.paused=!w.paused;
@@ -450,23 +397,7 @@ $("pauseWriting").onclick=()=>{
   $("pauseWriting").title=w.paused?"继续计时":"暂停计时";
   $("pauseWriting").setAttribute("aria-label",$("pauseWriting").title);
 };
-$("restore").onclick=()=>run(async()=>{
-  const w=writing;
-  const cloud=await api("exam/essays/"+w.id);
-  if (!confirm("保留本机稿将替换云端草稿，确认继续？")) return;
-  w.version=cloud.version;
-  w.conflict=false;
-  $("conflict").hidden=true;
-  remember(w);
-  wordCount();
-  await saveDraft(w);
-});
-$("discard").onclick=()=>run(async()=>{
-  if (!confirm("丢弃本机稿并重新读取云端草稿？")) return;
-  localStorage.removeItem(draftKey(writing.id));
-  await displayWriting(writingIndex,true);
-});
-$("rewrite").onclick=()=>run(()=>displayWriting(writingIndex,true));
+$("rewrite").onclick=()=>run(()=>displayWriting(writingIndex));
 
 function updateSubmissionControls(w) {
   const pending=!!w.pending;
@@ -477,14 +408,9 @@ function updateSubmissionControls(w) {
 }
 
 function showSubmittedEssay(w,attempt) {
-  const eventId=w.pending.eventId;
+  essayDrafts.confirmed(w);
   w.submitted=true;
   w.pending=null;
-  try {
-    const key=draftKey(w.id);
-    // Another tab may already have started a new draft for this question.
-    if (JSON.parse(localStorage.getItem(key))?.pending?.eventId===eventId) localStorage.removeItem(key);
-  } catch {}
 
   $("essayClock").textContent=durationText(w.elapsed);
   $("pauseWriting").hidden=$("editArea").hidden=$("mark").hidden=$("unmark").hidden=true;
@@ -530,17 +456,13 @@ $("submitWriting").onclick=()=>run(async()=>{
     if(w.saving) await w.saving;
     if(w.conflict) throw new Error("请先解决草稿冲突");
     w.pending ??= {eventId:crypto.randomUUID(),body:w.body,elapsedMs:w.elapsed,marks:w.marks,version:w.version};
-    remember(w);
+    essayDrafts.remember(w);
     $("answerText").readOnly=true;
     result=await api("exam/essays/"+w.id,w.pending);
   } catch (error) {
     if(error.status===409) {
       w.pending=null;
-      remember(w);
-      w.conflict=true;
-      $("conflict").hidden=false;
-      $("saveState").textContent="草稿版本冲突";
-      wordCount();
+      if (!w.conflict) await essayDrafts.conflict(w);
     }
     updateSubmissionControls(w);
     startClock(w);
@@ -557,11 +479,11 @@ document.addEventListener("visibilitychange",()=>{
   if(document.hidden) {
     stopClock(w);
     if(w.dirty || w.body) {
-      remember(w);
-      saveDraft(w).catch(()=>{});
+      essayDrafts.remember(w);
+      essayDrafts.save(w).catch(()=>{});
     }
   } else startClock(w);
 });
 window.addEventListener("pagehide",()=>{
-  if(writing && (writing.dirty || writing.body)) remember(writing);
+  if(writing && (writing.dirty || writing.body)) essayDrafts.remember(writing);
 });

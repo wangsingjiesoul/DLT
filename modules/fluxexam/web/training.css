@@ -1,4 +1,4 @@
-.course-bar,.course-actions,.sheet-title,.draw-options,.writing-bar,.history-filters,.watch,#conflict{
+.course-bar,.course-actions,.sheet-title,.draw-options,.writing-bar,.history-filters,.watch{
   display:flex;align-items:center;gap:12px
 }
 .course-bar,.sheet-title,.draw-options{justify-content:space-between}
@@ -137,12 +137,22 @@ button.focus-point:hover:not(:disabled){background:#ffffffb0}
 #editArea .writing-bar{margin-top:10px;color:var(--muted);font-size:14px}
 #response .actions{margin-top:12px}
 #saveWriting,#essayNext,#rewrite,#conflict button{color:var(--ink)}
+#conflict{margin-top:14px;padding:0 16px 16px;background:#f1f7f4;border:1px solid #c9ded3;border-radius:8px}
+#conflict h3{font-size:16px;color:#884820;margin:0}
+#conflict p,#cloudSummary{font-size:14px;line-height:1.65;margin:4px 0;color:#395e56}
+#cloudSummary{margin-top:14px;font-variant-numeric:tabular-nums;font-weight:600}
+#cloudBody{background:white;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8;max-height:30vh;overflow:auto}
+#cloudBody:not(:empty){padding:10px 12px;border-radius:5px}
+#readCloud{padding:0;font-size:14px;text-decoration:underline;text-underline-offset:4px}
+.draft-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.draft-actions button{flex:auto;background:white;border:1px solid #a2beb2;font-size:14px;padding:0 8px}
 #essayNext{margin-left:auto}
 #mobilePane{display:none}
 .points .essay-link{display:block}
 .points .essay-link strong{font-size:14px}
 #draftList{max-height:220px;overflow:auto}
-#draftList button{font-size:14px;overflow-wrap:anywhere}
+#draftList button{font-size:14px;overflow-wrap:anywhere;flex-wrap:wrap;gap:4px 12px}
+#draftList .pending-draft{color:#884820;font-weight:600}
 @media(max-width:800px){
   .course-bar{padding:8px 0;flex-wrap:wrap;gap:6px}
   .course-bar nav{width:auto;gap:12px}
