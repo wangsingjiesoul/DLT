@@ -64,6 +64,7 @@ const choiceTraining = (() => {
     const button = $("correctRound");
     button.onclick = null;
     panel.hidden = !round.length || round.some(q => !q.result);
+    studyPlan.roundResult(panel.hidden ? null : scope);
     if (panel.hidden) return;
     const mistakes = round.filter(q => !q.result.correct).map(({id, paper_id}) => ({id, paper_id}));
     const right = round.length - mistakes.length;

@@ -112,13 +112,72 @@ const studyPlan = (() => {
     panel.hidden = false;
   }
 
+  function dailyScope(plan) {
+    return {
+      training:"daily", day:plan.today, remaining:plan.settings.choiceGoal - plan.choices,
+      checkpoint:roundRecovery.forDay("daily", plan.today)
+    };
+  }
+
   function startGoal(button) {
     if (busy || $("catalog").hidden || button.hidden || button.disabled) return;
     if (button === essays) return openEssay([current.nextEssay]);
-    openPractice({
-      training:"daily", day:current.today, remaining:current.settings.choiceGoal - current.choices,
-      checkpoint:roundRecovery.forDay("daily", current.today)
-    });
+    openPractice(dailyScope(current));
+  }
+
+  const roundDaily = $("roundDaily");
+  const progress = $("roundProgress");
+  const next = $("continueDaily");
+  let resultScope;
+  let progressRequest = 0;
+  let progressDay;
+
+  function roundResult(scope) {
+    // Moving between explanations in the same completed round needs no new query.
+    if (scope === resultScope) return;
+    resultScope = scope;
+    progressRequest++;
+    roundDaily.hidden = !scope || scope.fromHistory ||
+      (scope.training !== "daily" && !current?.settings.choiceGoal);
+    if (!roundDaily.hidden) readProgress();
+  }
+
+  async function readProgress() {
+    const request = ++progressRequest;
+    progressDay = null;
+    progress.textContent = "正在核对今日行测进度…";
+    next.hidden = true;
+    let plan;
+    try {
+      plan = await api("exam/plan");
+    } catch {
+      if (request !== progressRequest) return;
+      progress.textContent = "今日行测进度暂时无法读取";
+      next.textContent = "重新加载";
+      next.onclick = () => readProgress();
+      next.hidden = false;
+      return;
+    }
+    if (request !== progressRequest || $("workspace").hidden) return;
+    progressDay = plan.today;
+    const goal = plan.settings.choiceGoal;
+    if (!goal) {
+      progress.textContent = "今日行测目标已关闭";
+      return;
+    }
+    const scope = dailyScope(plan);
+    const status = scope.remaining > 0 ? `还差 ${scope.remaining} 题` : "已完成";
+    progress.textContent = `今日行测 ${plan.choices} / ${goal} 题 · ${status}`;
+    if (scope.remaining <= 0) return;
+    next.textContent = scope.checkpoint?.pending ? "核对待确认提交" : "继续今日计划";
+    next.onclick = () => openPractice({training:"daily"}, [0], true);
+    next.hidden = false;
+    return scope;
+  }
+
+  function noMoreChoices() {
+    next.hidden = true;
+    progress.textContent = "今天已练完所有可用的行测题。";
   }
 
   async function refresh(requested) {
@@ -223,14 +282,21 @@ const studyPlan = (() => {
       refresh();
     }
   }
-  document.addEventListener("visibilitychange", () => {
-    refreshCatalog();
-  });
+  function refreshVisible() {
+    if (document.hidden) return;
+    if (!$("workspace").hidden && !roundDaily.hidden && !busy) {
+      readProgress();
+    } else {
+      refreshCatalog();
+    }
+  }
+  document.addEventListener("visibilitychange", refreshVisible);
   window.addEventListener("pageshow", event => {
-    if (event.persisted) refreshCatalog();
+    if (event.persisted) refreshVisible();
   });
   setInterval(() => {
-    if (current && current.today !== todayCN()) refreshCatalog();
+    const day = $("workspace").hidden ? current?.today : progressDay;
+    if (day && day !== todayCN()) refreshVisible();
   }, 30000);
-  return {refresh, updateChoices};
+  return {refresh, updateChoices, roundResult, readProgress, noMoreChoices};
 })();

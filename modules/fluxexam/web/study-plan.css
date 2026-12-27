@@ -45,6 +45,18 @@
 #recentActivity button { width: 100%; padding: 0; background: #ffffff14; color: #ffe2a8; font-weight: 600; }
 .recent-review { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
 #recentActivity #reviewWeek { width: auto; padding: 0 10px; margin-left: auto; }
+#roundDaily {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  border-top: 1px solid #bed9cd;
+  padding-top: 10px;
+}
+#continueDaily { padding: 0 12px; color: var(--ink); border: 1px solid #83b4a6; font-weight: 600; }
+#continueDaily:hover { background: white; }
 #studyDialog { padding: 0; border: 0; color: inherit; width: min(440px, 94vw); border-radius: 12px; }
 #studyDialog::backdrop { background: #10282294; }
 .study-fields { padding: 22px 24px; }
@@ -68,6 +80,7 @@
   .study-fields { padding: 18px 16px; }
 }
 @media (max-width: 420px) {
+  #continueDaily { width: 100%; }
   #recentDates th span { display: none; }
   #recentDates th[title]:not(:last-child)::after { content: "日"; }
 }

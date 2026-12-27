@@ -150,6 +150,39 @@ async function checkDailyPractice(page) {
   await page.waitForSelector('#dailyChoices:disabled');
   assert.equal(await page.textContent('#dailyChoices small'),'已完成');
   assert(await page.isHidden('#workspace'));
+
+  // Complete a small group, then change the target twice from a second device.
+  let latest = await reduced.json();
+  async function adjustGoal(goal) {
+    const response = await page.request.put(planUrl, {
+      headers, data:{...latest.settings, choiceGoal:goal}
+    });
+    assert(response.ok());
+    latest = await response.json();
+  }
+  await adjustGoal(plan.choices + 1);
+  await page.reload();
+  await page.click('#dailyChoices:enabled');
+  await page.waitForSelector('#workspace:not([inert])');
+  await adjustGoal(plan.choices + 3);
+  await page.route('**/api/exam/plan', route => route.abort(), {times:1});
+  await page.click('.choice:first-child');
+  await page.getByText('今日行测进度暂时无法读取').waitFor();
+  assert(await page.isVisible('#feedback'));
+  await page.click('#continueDaily');
+  await page.getByText(/还差 2 题/).waitFor();
+  const previous = await page.evaluate(()=>questions.map(q=>q.id));
+  await adjustGoal(plan.choices + 2);
+  await page.click('#continueDaily');
+  await page.waitForSelector('#workspace:not([inert])');
+  assert.equal(await page.textContent('#count'),'0 / 1');
+  assert(!previous.includes(await page.evaluate(()=>questions[0].id)));
+  await page.click('.choice:first-child');
+  await page.locator('#roundProgress').filter({hasText:'已完成'}).waitFor();
+  assert(await page.isHidden('#continueDaily'));
+  await page.goBack();
+  await page.waitForSelector('#catalog:not([inert])');
+  assert(await page.isHidden('#resumePanel'));
 }
 
 (async () => {

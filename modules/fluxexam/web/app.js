@@ -265,6 +265,10 @@ function openPractice(scope, pages = [0], reuseEntry = false) {
     let rows = scope.rows;
     let restored;
     const daily = scope.training === "daily";
+    if (daily && reuseEntry) {
+      scope = await studyPlan.readProgress();
+      if (!scope || returning) return;
+    }
     if (scope.training && course !== "choice") scope.sourcePapers = await api("exam/papers");
     if (scope.checkpoint) {
       restored = await roundRecovery.restore(scope.checkpoint, scope.remaining);
@@ -281,6 +285,7 @@ function openPractice(scope, pages = [0], reuseEntry = false) {
       rows = await api(paper ? `exam/papers/${paper.id}` : `exam/practice?${params}`);
     }
     if (!rows.length) {
+      if (daily && reuseEntry) return studyPlan.noMoreChoices();
       if (scope.training === "correction") {
         $("correctRound").hidden = true;
         $("roundTime").append(element("span", "本轮错题已订正或已不可用。"));
