@@ -9,6 +9,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from server.site import resolve_static_path, security_headers
 
 
+class PreviewServer(ThreadingHTTPServer):
+    # A reload can request all styles and deferred scripts before the last tab closes.
+    request_queue_size = 64
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = urlsplit(self.path).path
@@ -37,9 +42,11 @@ class Handler(BaseHTTPRequestHandler):
             headers = {k: self.headers[k] for k in ("Authorization", "Content-Type") if k in self.headers}
             upstream.request(self.command, path, self.rfile.read(size), headers)
             res = upstream.getresponse()
-            self.respond(res.status, res.getheader("Content-Type", "application/json"), res.read())
+            body = res.read()
         except OSError:
             self.send_error(502)
+        else:
+            self.respond(res.status, res.getheader("Content-Type", "application/json"), body)
         finally:
             upstream.close()
 
@@ -56,4 +63,4 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    ThreadingHTTPServer(("127.0.0.1", 8037), Handler).serve_forever()
+    PreviewServer(("127.0.0.1", 8037), Handler).serve_forever()
