@@ -60,16 +60,16 @@ public class PracticeRepository {
         , mistakes AS (
             SELECT question_id,max(id) AS last_miss FROM attempts WHERE NOT correct GROUP BY question_id
         ), corrections AS (
-            SELECT a.question_id, min(a.created_at) AS corrected_at
+            SELECT a.question_id,min(a.created_at) AS corrected_at,
+                   fluxexam_next_review(array_agg(DISTINCT (a.created_at AT TIME ZONE 'Asia/Shanghai')::date
+                       ORDER BY (a.created_at AT TIME ZONE 'Asia/Shanghai')::date)) AS next_day
             FROM mistakes m JOIN attempts a USING (question_id)
-            WHERE a.id>m.last_miss
+            WHERE a.id>m.last_miss AND a.correct
             GROUP BY a.question_id
-            HAVING (min(a.created_at) AT TIME ZONE 'Asia/Shanghai')::date =
-                   (max(a.created_at) AT TIME ZONE 'Asia/Shanghai')::date
         ), training AS (
             SELECT v.*, c.corrected_at,
-                   (c.corrected_at AT TIME ZONE 'Asia/Shanghai')::date <
-                   (now() AT TIME ZONE 'Asia/Shanghai')::date AS due
+                   c.next_day <= (now() AT TIME ZONE 'Asia/Shanghai')::date AS due,
+                   c.next_day = (now() AT TIME ZONE 'Asia/Shanghai')::date+1 AS tomorrow
             FROM practice v LEFT JOIN corrections c ON c.question_id=v.id
         )
         """;
@@ -79,7 +79,7 @@ public class PracticeRepository {
             SELECT category,knowledge_point,count(*) AS total,count(last_correct) AS done,
                    count(*) FILTER (WHERE last_correct=false) AS wrong,
                    count(*) FILTER (WHERE due) AS due,
-                   count(*) FILTER (WHERE NOT due) AS tomorrow,
+                   count(*) FILTER (WHERE tomorrow) AS tomorrow,
                    count(*) FILTER (WHERE favorite) AS saved,
                    count(*) FILTER (WHERE last_correct AND elapsed_ms>90000) AS slow,
                    round(avg(elapsed_ms)/1000,1) AS seconds

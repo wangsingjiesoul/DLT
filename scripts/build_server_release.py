@@ -24,6 +24,10 @@ from scripts.release_manifest import INCREMENTAL_SQL, OPTIONAL_SQL, RELEASE_FILE
 
 RELEASE_NAME = "dlt-server"
 FEATURES = [
+    "fluxexam-public-trial-and-shared-essays-with-account-isolation",
+    "fluxexam-email-verification-operations-feedback-and-review-budget",
+    "fluxexam-daily-challenge-timed-mock-and-score-card",
+    "fluxexam-study-profile-weekly-report-and-spaced-review",
     "fluxexam-independent-essay-review-retry-after-submission",
     "fluxexam-essay-daily-progress-and-draft-continuation",
     "fluxexam-daily-progress-and-continuation-after-rounds",

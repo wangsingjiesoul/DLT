@@ -1,0 +1,42 @@
+.portal :is(p, small){line-height:1.7}
+#sheetBody label{min-width:0;margin:0}
+#sheetBody select{max-width:100%}
+#sheetName time{font:600 17px Georgia;color:#9c5425;margin-left:16px;font-variant-numeric:tabular-nums}
+.mock-line,.score-link,.mock-controls{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.mock-line{color:#426760;font-size:14px;line-height:1.8}
+.score-link{text-align:left;padding:10px 14px}
+.mock-question{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.mock-question h3{font:600 18px/1.85 "Songti SC",SimSun,serif;white-space:pre-wrap}
+.mock-question blockquote{margin:0;max-height:34dvh;overflow:auto}
+.mock-question .choice{border-radius:10px;min-height:50px}
+#sheetBody .mock-question .choice:disabled{opacity:1}
+.mock-question .choice[aria-pressed=true]:enabled,.mock-controls [aria-pressed=true],.mock-numbers .hit{background:#ddf3e8;border-color:#4c9c85}
+.mock-numbers{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(40px,1fr))}
+.mock-numbers button{position:relative;font-variant-numeric:tabular-nums;padding:0}
+.mock-numbers .missed{background:#f9e2d7}
+.mock-numbers .flag:before{content:"";position:absolute;top:3px;right:3px;width:7px;height:7px;background:#d27a32;border-radius:50%}
+.mock-numbers [aria-current=true]{outline:2px solid var(--ink)}
+.report-hero{display:grid;gap:6px;color:#124e44;padding:24px;border-radius:14px;background:linear-gradient(90deg,#f0f5ec 15%,#f0f5ecbb 45%,transparent),url(../landing/river.png) center/cover}
+.report-hero strong{font:600 38px/1.2 Georgia,serif}
+.report-hero span{font-size:14px}
+:is(.report-week,.score-trend){display:grid;grid-template-columns:repeat(7,minmax(0,1fr));align-items:end}
+:is(.report-week,.score-trend) div{display:grid;justify-items:center;gap:6px;font-size:14px;color:#315b52}
+:is(.report-week,.score-trend) i{width:36%;border-radius:5px 5px 0 0;background:#509884}
+:is(.report-week,.score-trend) div:last-child i{background:#cc793e}
+.report-topics{display:grid;align-items:center;grid-template-columns:1.3fr 1fr;gap:18px}
+.report-topics canvas{width:100%;max-width:340px;justify-self:center}
+@media(max-width:540px){
+  .report-topics{grid-template-columns:1fr;gap:4px}
+  .report-hero{padding:16px;background-position:40% center}
+  .report-hero span{font-size:13px}
+  :is(.report-week,.score-trend) small{font-size:11px}
+  #sheetBody{padding:16px}
+  .mock-question .choice{padding:10px;gap:8px}
+  .mock-controls button{padding:0 8px;font-size:14px}
+  .mock-question h3{font-size:16px}
+  #publicTools button{flex:1;white-space:nowrap}
+}
+
+.score-trend{grid-template-columns:repeat(auto-fit,minmax(34px,1fr))}
+.score-trend b{font-size:12px}
+.week-comparison{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;color:#426760;font-size:14px}

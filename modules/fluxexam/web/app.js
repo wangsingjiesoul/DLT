@@ -41,8 +41,9 @@ async function api(path, data, method = "POST") {
   if (!response.ok) {
     if (response.status === 401) throw new Error(path === "auth/register" ?
       "注册失败，请检查信息或改用其他用户名和邮箱" : "用户名或密码有误");
+    if (response.status === 404 && path.startsWith("exam/mock")) throw new Error("当前暂无可用试题，请稍后再试。");
     if (response.status === 409) throw Object.assign(new Error(auth ? "用户名或邮箱已被使用" :
-      path.startsWith("exam/essays/") ? "草稿已在其他设备更新" : "提交编号冲突，请刷新页面"), {status:409});
+      path.startsWith("exam/essays/") ? "草稿已在其他设备更新" : "记录已更新，请重新打开后再试"), {status:409});
     if (response.status === 429) throw new Error("操作频繁或已达到今日额度，请稍后再试");
     if (response.status === 400) throw new Error("请检查填写的内容");
     throw new Error(`服务暂不可用（${response.status}），请稍后重试`);
@@ -243,6 +244,7 @@ async function loadCatalog(region) {
   $("catalog").hidden = false;
   roundRecovery.show();
   studyPlan.refresh();
+  return new Set(rows.map(row => row.category));
 }
 
 const randomBatchSize = 20;

@@ -32,6 +32,7 @@ INCREMENTAL_SQL = (
     "025_fluxexam_public.sql",
     "026_fluxexam_accounts.sql",
     "027_fluxexam_operations.sql",
+    "028_fluxexam_training.sql",
 )
 
 OPTIONAL_SQL = (
@@ -184,6 +185,7 @@ FLUXEXAM = (
     "modules/fluxexam/tests/__init__.py",
     "modules/fluxexam/tests/browser_fluxexam.cjs",
     "modules/fluxexam/tests/browser_national.cjs",
+    "modules/fluxexam/tests/browser_public.cjs",
     "modules/fluxexam/tests/browser_training.cjs",
     "modules/fluxexam/tests/preview_fluxexam_private.py",
     "modules/fluxexam/tests/preview_training.py",

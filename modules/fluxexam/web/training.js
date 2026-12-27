@@ -39,8 +39,9 @@ async function switchCourse(next,preferred) {
   for (const b of document.querySelectorAll("[data-region]")) b.hidden=!!b.dataset.region && !regions.has(b.dataset.region);
   $("draw").disabled=!list.length;
   const region=preferred==="" || regions.has(preferred) ? preferred : regions.has("河南") ? "河南" : papers[0]?.province || "";
-  await loadCatalog(region);
+  const categories = await loadCatalog(region);
   if (!papers.length) $("subjects").replaceChildren(element("p","当前账号暂无可练习的试卷。","empty-note"));
+  return categories;
 }
 for (const button of document.querySelectorAll("[data-course]")) {
   button.onclick=()=>run(()=>switchCourse(button.dataset.course,province));

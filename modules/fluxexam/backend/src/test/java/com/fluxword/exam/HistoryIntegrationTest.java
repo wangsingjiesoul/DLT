@@ -1,6 +1,9 @@
 package com.fluxword.exam;
 
 import com.fluxword.entity.User;
+import com.fluxword.exam.mock.MockController;
+import com.fluxword.exam.statistics.LearningReportController;
+import org.springframework.web.server.ResponseStatusException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -15,6 +18,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest(properties = {"app.jwt-secret=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="})
 @AutoConfigureMockMvc
@@ -24,6 +28,8 @@ class HistoryIntegrationTest {
     @Autowired HistoryRepository history;
     @Autowired ChoiceRoundController rounds;
     @Autowired PracticeRepository practice;
+    @Autowired MockController mocks;
+    @Autowired LearningReportController reports;
 
     private static final LocalDate DAY = LocalDate.of(2026, 12, 1);
 
@@ -56,6 +62,54 @@ class HistoryIntegrationTest {
             """, userId, UUID.randomUUID(), correct ? "B" : "A", correct, time, paper, position);
     }
 
+    @Test void expiredMockCountsTheLastSavedAnswerExactlyOnce() {
+        var owner = new User();
+        owner.setId(account());
+        var other = new User();
+        other.setId(account());
+        var paper = paper(owner.getId(), 2);
+        var start = new MockController.Start(false, paper, 15);
+        var session = mocks.start(owner, start);
+        long id = (long) session.get("id");
+        assertThat(mocks.start(owner, start)).containsEntry("id", id);
+        assertThat(mocks.recent(other)).isEmpty();
+        var first = (java.util.Map<?, ?>) ((List<?>) session.get("rows")).getFirst();
+        assertThat(first.get("answer")).isNull();
+        assertThat(first.get("explanation")).isNull();
+
+        var save = new MockController.Save(0, 1, "B", true, 1500, false);
+        assertThat(mocks.save(owner, id, save)).containsEntry("version", 1);
+        assertThatThrownBy(() -> mocks.save(owner, id, save))
+                .isInstanceOf(ResponseStatusException.class).hasMessageContaining("409");
+        assertThatThrownBy(() -> mocks.read(other, id))
+                .isInstanceOf(ResponseStatusException.class).hasMessageContaining("404");
+        db.update("UPDATE fluxexam_mock_sessions SET deadline=now() WHERE id=?", id);
+        mocks.expire();
+        var late = new MockController.Save(1, 1, "A", false, 2000, true);
+        assertThat(mocks.save(owner, id, late)).containsEntry("done", true);
+        assertThat(mocks.recent(owner).getFirst()).containsEntry("correct", 1L).containsEntry("total", 2L);
+        var report = reports.report(owner);
+        var summary = (java.util.Map<?, ?>) report.get("summary");
+        assertThat(summary.get("choices")).isEqualTo(1L);
+        assertThat(report.get("streak")).isEqualTo(1L);
+    }
+
+    @Test void earlyRepeatsDoNotAdvanceTheReviewCalendar() {
+        var dates = new java.util.ArrayList<LocalDate>();
+        dates.add(DAY);
+        for (int offset : List.of(1, 3, 7, 15, 30)) {
+            dates.add(DAY.plusDays(offset - 1));
+            assertThat(nextReview(dates)).isEqualTo(DAY.plusDays(offset));
+            dates.add(DAY.plusDays(offset));
+        }
+        assertThat(nextReview(dates)).isNull();
+    }
+
+    private LocalDate nextReview(List<LocalDate> days) {
+        return db.queryForObject("SELECT fluxexam_next_review(?::date[])", LocalDate.class,
+                "{" + String.join(",", days.stream().map(LocalDate::toString).toList()) + "}");
+    }
+
     @Test void correctionsNeedAnotherCorrectDayAndRestartAfterAMistake() {
         long uid = account();
         long paper = paper(uid, 4);
@@ -70,7 +124,7 @@ class HistoryIntegrationTest {
         answerAt(uid, paper, 3, midnight.minusDays(1), true);
         answerAt(uid, paper, 4, midnight.minusDays(1), true);
         assertThat(practice.catalog(uid, "河南").getFirst()).containsEntry("due", 1L)
-                .containsEntry("tomorrow", 1L).containsEntry("wrong", 0L);
+                .containsEntry("tomorrow", 2L).containsEntry("wrong", 0L);
         assertThat(practice.consolidation(uid, "")).singleElement().satisfies(row ->
                 assertThat(row).containsEntry("source_position", 1).containsEntry("reason", "consolidate")
                         .doesNotContainKeys("answer", "choice", "explanation", "stem"));
@@ -81,7 +135,7 @@ class HistoryIntegrationTest {
         assertThat(practice.consolidation(uid, "")).isEmpty();
         assertThat(practice.catalog(uid, "").getFirst()).containsEntry("wrong", 1L);
         answerAt(uid, paper, 1, midnight, true);
-        assertThat(practice.catalog(uid, "").getFirst()).containsEntry("tomorrow", 2L);
+        assertThat(practice.catalog(uid, "").getFirst()).containsEntry("tomorrow", 3L);
     }
 
     @Test void consolidationUsesOldestCorrectionsOncePerVisibleQuestion() {

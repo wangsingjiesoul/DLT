@@ -13,6 +13,7 @@ const portal = (() => {
     if (sheet.open) sheet.close();
     revision++;
     $("sheetName").textContent = title;
+    body.inert = false;
     body.replaceChildren();
     status.textContent = "";
     sheet.showModal();
@@ -21,6 +22,21 @@ const portal = (() => {
   }
   function active(version) {
     return sheet.open && revision === version;
+  }
+  async function view(title, load, render) {
+    const version = open(title);
+    body.append(element("p", "正在加载…"));
+    try {
+      const result = await load();
+      if (!active(version)) return;
+      body.inert = false;
+    body.replaceChildren();
+      render(result, version);
+    } catch (error) {
+      if (!active(version)) return;
+      body.replaceChildren(button("重试", () => view(title, load, render)));
+      status.textContent = error instanceof TypeError ? "网络连接中断，请重试。" : error.message;
+    }
   }
   function button(text, action, cls = "") {
     const b = element("button", text, cls);
@@ -228,5 +244,5 @@ const portal = (() => {
     }
   }
   init();
-  return {open, active, sheet, body, status, button, field, tools};
+  return {open, view, active, sheet, body, status, button, field, tools};
 })();

@@ -23,7 +23,7 @@ const choiceTraining = (() => {
     $("consolidate").hidden = !due && !tomorrow;
     $("consolidate").disabled = !due;
     $("dueCount").textContent = due ? `${due} 题` : `明日 ${tomorrow} 题`;
-    $("dueHint").textContent = due ? "再答对一次，完成巩固" : "今天订正，明天再练";
+    $("dueHint").textContent = due ? "按间隔计划回顾错题" : "明日有错题到期";
 
     $("adaptive").hidden = course !== "choice" || !total;
     if ($("adaptive").hidden) return;

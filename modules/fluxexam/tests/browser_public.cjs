@@ -1,0 +1,97 @@
+// Use only with a disposable preview database seeded with 021 and 029.
+const {chromium} = require(process.env.PLAYWRIGHT_MODULE || "playwright");
+const assert = require("node:assert/strict");
+const {randomUUID} = require("node:crypto");
+const base = "http://127.0.0.1:8037/flux-exam/";
+
+async function check(browser, width) {
+  const page = await browser.newPage({viewport:{width, height:860}});
+  page.setDefaultTimeout(15000);
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  page.on("dialog", dialog => dialog.accept());
+  const click = name => page.getByRole("button", {name, exact:true}).click();
+  const fits = async () => {
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
+      [...document.querySelectorAll("dialog[open]")].every(d => d.scrollWidth <= d.clientWidth + 1)));
+  };
+  const snapshot = async name => {
+    await fits();
+    if (process.env.EXAM_SCREENSHOTS) {
+      await page.screenshot({path:process.env.EXAM_SCREENSHOTS + "/" + name + "-" + width + ".png"});
+    }
+  };
+  try {
+    await page.goto(base);
+    await page.waitForSelector("#trialPaper .choice");
+    await snapshot("welcome");
+    for (let i = 0; i < 5; i++) {
+      await page.click("#trialPaper .choice:first-child");
+      await click(i === 4 ? "查看成绩" : "下一题");
+    }
+    await click("登录并保存本组");
+    await page.click("#switchAuth");
+    const name = "public-" + randomUUID();
+    await page.fill("[name=username]", name);
+    await page.fill("[name=password]", randomUUID());
+    await page.fill("[name=email]", name + "@example.invalid");
+    await page.click("#submit");
+    await page.waitForSelector("#catalog:not([inert])");
+    await click("保存到当前账号");
+    await page.waitForFunction(() => document.querySelector("#summary").textContent.includes("已做 5"));
+    await snapshot("member");
+    await click("每日挑战");
+    await click("开始挑战");
+    await page.waitForSelector(".mock-question .choice");
+    await snapshot("challenge");
+    await page.click(".mock-question .choice:nth-of-type(1)");
+    await page.waitForSelector(".mock-question [aria-pressed=true]");
+    await click("标记");
+    await click("下一题");
+    await page.waitForSelector(".mock-numbers button:nth-child(2)[aria-current=true]", {state:"attached"});
+    await page.reload();
+    await click("每日挑战");
+    await page.getByRole("button", {name:/继续作答 · 已答 1/}).click();
+    await click("上一题");
+    await page.waitForSelector(".mock-question [aria-pressed=true]");
+    await click("取消标记");
+    await click("交卷");
+    await page.waitForSelector(".report-hero");
+    await snapshot("score");
+    const download = page.waitForEvent("download");
+    await click("下载成绩卡");
+    assert.equal((await download).suggestedFilename(), "知岸成绩.png");
+    await page.click("#dismiss");
+    await click("限时模考");
+    await click("开始模考");
+    await page.click(".mock-question .choice");
+    await click("交卷");
+    await page.waitForSelector(".report-hero");
+    await page.click("#dismiss");
+    await click("学习报告");
+    await page.waitForSelector(".report-topics");
+    await snapshot("report");
+    await click("备考路线");
+    await page.fill("#sheetBody input[type=number]", "60");
+    await click("应用到每日计划");
+    await page.getByText("行测 11 题 · 申论 1 题", {exact:true}).waitFor();
+    await click("返回今日计划");
+    await page.waitForSelector("#dailyEssays");
+    assert.deepEqual(errors, []);
+    console.log("OK", width, "trial, resume, score, PNG, mock, report and plan");
+  } catch (error) {
+    console.error(errors, await page.textContent("#sheetStatus"), await page.textContent("#notice"));
+    throw error;
+  } finally {
+    await page.close();
+  }
+}
+
+(async () => {
+  const browser = await chromium.launch({channel:"msedge", headless:true});
+  try {
+    for (const width of [1366, 360, 320]) await check(browser, width);
+  } finally {
+    await browser.close();
+  }
+})().catch(error => {console.error(error); process.exitCode = 1;});
