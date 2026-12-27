@@ -2,6 +2,7 @@
   "date": "2026-12-27",
   "policy": "ai_seeded",
   "features": [
+    "fluxexam-daily-capacity-and-answer-card-navigation-with-pending-recovery",
     "fluxexam-study-route-preview-with-visible-question-limits-and-conflict-recovery",
     "fluxexam-resumable-trial-save-and-mock-recovery-with-question-shortcuts",
     "fluxexam-public-trial-and-shared-essays-with-account-isolation",
