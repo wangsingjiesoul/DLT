@@ -427,33 +427,52 @@ async function changeMode(next, resume = false, targetId) {
   renderQuestion(target);
 }
 
-function stats() {
-  const score = q => selection.random ? q.result?.correct ?? null : q.last_correct;
-  const done = queue.filter(q => score(q) !== null);
-  const right = done.filter(score).length;
-  $("wrong").textContent = questions.filter(q => q.last_correct === false).length;
-  $("saved").textContent = questions.filter(q => q.favorite).length;
-  $("count").textContent = `${done.length} / ${queue.length}`;
-  $("progress").max = queue.length || 1;
-  $("progress").value = done.length;
-  $("rate").textContent = done.length ? `${Math.round(100 * right / done.length)}%` : "未答";
-  const wholeRound = selection.freshRound || (selection.random && mode === "all" && !activeCategory);
-  choiceTraining.showResult(wholeRound ? queue : [], selection);
+function answerCard() {
+  const states = {
+    unanswered: {label:"未答", button:$("jumpUnanswered"), positions:[]},
+    pending: {label:"待确认", button:$("jumpPending"), positions:[]},
+    miss: {label:"错误", button:$("jumpMistake"), positions:[]},
+    right: {label:"正确", button:$("jumpCorrect"), positions:[]}
+  };
   $("grid").replaceChildren(...queue.map((q, i) => {
-    const button = document.createElement("button");
-    button.textContent = q.position;
-    const correct = score(q);
-    button.className = correct === null ? "" : correct ? "right" : "miss";
+    const correct = selection.random ? q.result?.correct : q.last_correct;
+    let state = "unanswered";
+    if (q.pending) state = "pending";
+    else if (correct != null) state = correct ? "right" : "miss";
+    states[state].positions.push(i);
+    const button = element("button", q.position, state);
     button.setAttribute("aria-current", i === index);
-    button.setAttribute("aria-label", `第 ${q.position} 题，${correct === null ? "未答" : correct ? "正确" : "错误"}`);
+    button.setAttribute("aria-label", `第 ${q.position} 题，${states[state].label}`);
     button.onclick = () => show(i, true);
     return button;
   }));
+  for (const {label, button, positions} of Object.values(states)) {
+    const target = positions.find(i => i > index) ?? positions[0];
+    button.querySelector("b").textContent = positions.length;
+    button.disabled = target == null || target === index;
+    const action = button.disabled ? "" : `，跳至第 ${queue[target].position} 题`;
+    button.setAttribute("aria-label", `${label} ${positions.length} 题${action}`);
+    button.onclick = () => show(target, true);
+  }
   const active = $("grid").children[index];
   if (active) {
     const offset = active.getBoundingClientRect().top - $("grid").getBoundingClientRect().top;
     if (offset < 0 || offset > $("grid").clientHeight - 38) $("grid").scrollTop += offset - 5;
   }
+  return {right:states.right.positions.length, wrong:states.miss.positions.length};
+}
+
+function stats() {
+  const {right, wrong} = answerCard();
+  const done = right + wrong;
+  $("wrong").textContent = questions.filter(q => q.last_correct === false).length;
+  $("saved").textContent = questions.filter(q => q.favorite).length;
+  $("count").textContent = `${done} / ${queue.length}`;
+  $("progress").max = queue.length || 1;
+  $("progress").value = done;
+  $("rate").textContent = done ? `${Math.round(100 * right / done)}%` : "未答";
+  const wholeRound = selection.freshRound || (selection.random && mode === "all" && !activeCategory);
+  choiceTraining.showResult(wholeRound ? queue : [], selection);
 }
 
 function icon(name) {

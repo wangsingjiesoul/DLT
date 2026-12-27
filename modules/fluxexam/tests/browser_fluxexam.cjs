@@ -36,11 +36,18 @@ async function checkRoundRecovery(page) {
   await page.waitForSelector('#workspace:not([inert])');
   assert(await page.isVisible('#feedback'));
   assert.equal(await page.textContent('#count'),'1 / 2');
-  await page.click('#next');
+  await page.click('#jumpUnanswered');
+  assert.equal(await page.textContent('#position'),'第 2 题');
   // A failed send must retain both the event ID and the original elapsed time.
   await page.route(endpoint, route => route.abort(), {times:1});
   await page.click('.choice:nth-child(2)');
   await page.waitForSelector('#retry');
+  await page.click('#prev');
+  assert.equal(await page.textContent('#jumpPending b'),'1');
+  assert.equal(await page.textContent('#jumpUnanswered b'),'0');
+  assert.equal(await page.textContent('#grid .pending'),'2');
+  await page.click('#jumpPending');
+  assert.equal(await page.textContent('#retry'),'重试提交 B');
   await page.reload();
   await page.click('#resumeRound');
   await page.waitForSelector('#workspace:not([inert])');
@@ -78,6 +85,12 @@ async function checkCorrection(page) {
   }
   assert.match(await page.textContent('#roundScore'),/答对 1 \/ 3 题/);
   assert.equal(await page.textContent('#correctRound'),'重练本轮错题 · 2 题');
+  await page.click('#jumpMistake');
+  assert.equal(await page.textContent('#stem'),mistakes[0].stem);
+  await page.click('#jumpMistake');
+  assert.equal(await page.textContent('#stem'),mistakes[1].stem);
+  await page.click('#jumpCorrect');
+  assert.equal(await page.textContent('#position'),'第 2 题');
   await page.click('#correctRound');
   await page.waitForSelector('#workspace:not([inert])');
   assert.equal(await page.textContent('#count'),'0 / 2');
@@ -177,12 +190,49 @@ async function checkDailyPractice(page) {
   await page.waitForSelector('#workspace:not([inert])');
   assert.equal(await page.textContent('#count'),'0 / 1');
   assert(!previous.includes(await page.evaluate(()=>questions[0].id)));
+  // Losing the last acknowledgement must leave the daily entry usable for verification.
+  const lastStem = await page.textContent('#stem');
+  let sends = 0;
+  const endpoint = '**/exam/papers/*/*/answer';
+  await page.route(endpoint, async route => {
+    sends++;
+    await route.fetch();
+    await route.abort();
+  });
   await page.click('.choice:first-child');
+  await page.waitForSelector('#retry');
+  await page.reload();
+  await page.locator('#dailyChoices:enabled').filter({hasText:'核对提交'}).click();
+  await page.waitForSelector('#feedback');
+  assert.equal(await page.textContent('#stem'),lastStem);
+  assert.equal(sends,1);
+  await page.unroute(endpoint);
   await page.locator('#roundProgress').filter({hasText:'已完成'}).waitFor();
   assert(await page.isHidden('#continueDaily'));
   await page.goBack();
   await page.waitForSelector('#catalog:not([inert])');
   assert(await page.isHidden('#resumePanel'));
+  await page.waitForSelector('#dailyChoices:disabled');
+
+  // A manual target above the sample bank size must stop at 12 distinct questions.
+  await adjustGoal(20);
+  const left = 12 - latest.choices;
+  assert.equal(latest.availableChoices, left);
+  await page.reload();
+  await page.locator('#dailyChoices').filter({hasText:`练 ${left} 题`}).click();
+  await page.waitForSelector('#workspace:not([inert])');
+  for (let i = 0; i < left; i++) {
+    if (i) await page.click('#next');
+    await page.click('.choice:first-child');
+    await page.waitForSelector('#feedback');
+  }
+  await page.getByText('今日行测 12 / 20 题 · 暂无可练题').waitFor();
+  assert(await page.isHidden('#continueDaily'));
+  await page.click('#back');
+  await page.locator('#dailyChoices:disabled').filter({hasText:'今日暂无可练题'}).waitFor();
+  await page.goto(base);
+  await page.locator('#exam-brief').filter({hasText:'行测 12 / 20'}).waitFor();
+  assert.equal(await page.locator('#exam-brief a[href$="#daily-choice"]').count(),0);
 }
 
 (async () => {
@@ -201,7 +251,7 @@ async function checkDailyPractice(page) {
     await p.fill('[name=email]', user+'@example.invalid');
     await p.fill('[name=password]',randomUUID());
     await p.click('#submit');
-    await p.waitForSelector('#catalog');
+    await p.waitForSelector('#catalog:not([inert])', {timeout:20000});
     assert.equal(await p.locator('.subject-head').count(),6);
     assert.equal(await p.locator('#workspace').isVisible(),false);
     assert.equal(await p.locator('#stem').textContent(),'');

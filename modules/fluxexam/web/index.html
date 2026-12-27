@@ -269,7 +269,12 @@
             <span id="batchNo"></span>
             <button id="later" title="下一组" aria-label="下一组"><svg><use href="icons.svg#chevron-right"/></svg></button>
           </div>
-          <div class="legend"><span class="right">正确</span><span class="miss">错误</span><span>未答</span></div>
+          <div class="legend" role="group" aria-label="按答题状态跳转">
+            <button id="jumpUnanswered">未答 <b></b></button>
+            <button id="jumpPending">待确认 <b></b></button>
+            <button id="jumpMistake">错误 <b></b></button>
+            <button id="jumpCorrect">正确 <b></b></button>
+          </div>
           <dl>
             <div><dt>最近作答正确率</dt><dd id="rate"></dd></div>
             <div><dt>本题用时</dt><dd id="timer"></dd></div>
