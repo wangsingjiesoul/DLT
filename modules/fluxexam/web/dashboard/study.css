@@ -5,6 +5,12 @@
 .mock-line,.score-link,.mock-controls{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .mock-line{color:#426760;font-size:14px;line-height:1.8}
 .score-link{text-align:left;padding:10px 14px}
+.score-link small{display:block;margin-top:3px;color:var(--muted);font-variant-numeric:tabular-nums}
+.score-link b{flex:none}
+.mock-retry{display:flex;gap:6px;justify-content:flex-end}
+#sheetStatus:has(.mock-retry){flex-wrap:wrap}
+#sheetStatus .mock-retry{margin-left:auto}
+.mock-retry button:first-child{color:var(--ink)}
 .mock-question{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 .mock-question h3{font:600 18px/1.85 "Songti SC",SimSun,serif;white-space:pre-wrap}
 .mock-question blockquote{margin:0;max-height:34dvh;overflow:auto}

@@ -249,7 +249,9 @@ const portal = (() => {
     body.append(button("永久注销", async () => {
       await api("auth/close",{username:profile.username,password:password.value,confirm:confirm.value});
       for (const key of Object.keys(localStorage)) {
-        if (key.startsWith("fluxexam:essay:"+profile.id+":") || key.startsWith("fluxexam:round:v1:"+profile.id+":")) localStorage.removeItem(key);
+        if (key.startsWith("fluxexam:essay:"+profile.id+":") ||
+            key.startsWith("fluxexam:round:v1:"+profile.id+":") ||
+            key.startsWith("fluxexam:mock:v1:"+profile.id+":")) localStorage.removeItem(key);
       }
       logout();
     },"danger"));

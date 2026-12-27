@@ -98,12 +98,27 @@ async function check(browser, width) {
     await page.waitForFunction(value => document.querySelector("#sheetName time").textContent !== value, clock);
     assert(await page.isVisible(".mock-question h3"));
     await snapshot("retry-save");
+    const mockKeys = () => page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith("fluxexam:mock:v1:")));
+    const reopenChallenge = async () => {
+      await page.reload();
+      await click("每日挑战");
+      await page.getByText("有待确认的操作，进入后核对。").waitFor();
+      await page.getByRole("button", {name:/继续作答/}).click();
+    };
+    assert.equal((await mockKeys()).length, 1);
+    await reopenChallenge();
+    await page.locator("#sheetStatus").filter({hasText:"第 1 题"}).waitFor();
+    assert.equal(saves.length, 1);
     await click("重试");
     await page.waitForSelector(".mock-question [aria-pressed=true]");
     assert.deepEqual(saves[0], saves[1]);
+    assert.deepEqual(await mockKeys(), []);
     await click("标记");
-    await click("重试");
+    await page.waitForSelector("#sheetStatus button");
+    if (width === 1366) await click("重试");
+    else await reopenChallenge();
     await page.waitForSelector(".mock-controls [aria-pressed=true]");
+    assert.deepEqual(await mockKeys(), []);
     assert.equal(saves.length, 3);
     await page.unroute(sessionEndpoint);
     await click("未答 9");
@@ -121,8 +136,19 @@ async function check(browser, width) {
       await route.abort();
     }, {times:1});
     await click("交卷");
-    await click("重试");
+    await page.waitForSelector("#sheetStatus button");
+    if (width === 1366) {
+      await click("重试");
+    } else {
+      await page.reload();
+      await click("每日挑战");
+      await page.waitForSelector(".score-link small");
+      assert.match(await page.textContent(".score-link small"), /交卷 · 答对/);
+      await snapshot("challenge-history");
+      await click("查看今日成绩");
+    }
     await page.waitForSelector(".report-hero");
+    assert.deepEqual(await mockKeys(), []);
     await snapshot("score");
     await click("未答 9");
     assert(await page.isVisible(".mock-question strong"));
@@ -134,6 +160,19 @@ async function check(browser, width) {
     await click("限时模考");
     await click("开始模考");
     await page.waitForSelector(".mock-question .choice");
+    // A failed reload must not dispose of a local answer before the server state is available.
+    await page.route(sessionEndpoint, route => route.abort(), {times:1});
+    await page.click('.mock-question [data-letter="D"]');
+    await page.waitForSelector("#sheetStatus button");
+    await page.route(sessionEndpoint, route => route.abort(), {times:1});
+    await click("放弃重试");
+    await page.waitForSelector("#sheetBody button");
+    assert.equal((await mockKeys()).length, 1);
+    await click("重试");
+    await page.waitForSelector(".mock-question .choice");
+    assert.deepEqual(await mockKeys(), []);
+    assert.equal(await page.locator(".mock-question [aria-pressed=true]").count(), 0);
+
     // A second tab writes a different answer while this tab still has the old version.
     const second = await page.context().newPage();
     try {
@@ -146,10 +185,25 @@ async function check(browser, width) {
       await second.close();
     }
     await page.click('.mock-question [data-letter="A"]');
+    await page.waitForSelector("#sheetStatus button");
+    if (width === 320) {
+      await page.reload();
+      await click("限时模考");
+      await page.getByRole("button", {name:/继续作答/}).click();
+    }
     await click("重新载入");
+    await page.waitForSelector(".mock-question .choice");
+    assert.deepEqual(await mockKeys(), []);
     await click("上一题");
     await page.waitForSelector('.mock-question [data-letter="B"][aria-pressed=true]');
+    await page.route(sessionEndpoint, route => route.abort(), {times:1});
     await click("交卷");
+    await page.waitForSelector("#sheetStatus button");
+    await page.reload();
+    await click("限时模考");
+    await page.getByRole("button", {name:/继续作答/}).click();
+    await page.locator("#sheetStatus").filter({hasText:"交卷未确认"}).waitFor();
+    await click("重试");
     await page.waitForSelector(".report-hero");
     await page.click("#dismiss");
     await click("学习报告");
@@ -208,7 +262,7 @@ async function check(browser, width) {
     assert.equal(await page.textContent("#origin"), "全国 / 本轮 " + left + " 题");
     await fits();
     assert.deepEqual(errors, []);
-    console.log("OK", width, "trial recovery, mock retry, conflict, score, PNG, report and plan");
+    console.log("OK", width, "trial recovery, mock reload, retry, discard, conflict, score, PNG, report and plan");
   } catch (error) {
     console.error(errors, await page.textContent("#sheetStatus"), await page.textContent("#notice"));
     throw error;

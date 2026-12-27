@@ -9,7 +9,7 @@ if (sessionToken) {
 
   function lobby(challenge) {
     return view(title(challenge), () => Promise.all([
-      api(endpoint), challenge ? [] : api("exam/papers")
+      api(endpoint + "?challenge=" + challenge), challenge ? [] : api("exam/papers")
     ]), ([sessions, list]) => {
       const history = sessions.filter(item => Boolean(item.challenge_day) === challenge);
       const current = history.find(item => !item.finished_at && (!challenge || item.challenge_day === todayCN()));
@@ -25,9 +25,9 @@ if (sessionToken) {
       }
       if (current || daily) {
         const item = current || daily;
-        body.append(element("strong", item.title), button(current
-          ? "继续作答 · 已答 " + item.answered + " / " + item.total : "查看今日成绩",
-          () => resume(item.id), "primary"));
+        const action = current ? "继续作答 · 已答 " + item.answered + " / " + item.total : "查看今日成绩";
+        body.append(element("strong", item.title), button(action, () => resume(item.id), "primary"));
+        if (current && mockRecovery.read(item)) body.append(element("small", "有待确认的操作，进入后核对。"));
       } else if (challenge) {
         body.append(button("开始挑战", () => start({challenge:true}), "primary"));
       } else if (list.length) {
@@ -60,9 +60,15 @@ if (sessionToken) {
           }
           body.append(graph);
         }
+        const timestamp = new Intl.DateTimeFormat("zh-CN", {
+          timeZone:"Asia/Shanghai", month:"numeric", day:"numeric", hour:"2-digit", minute:"2-digit", hourCycle:"h23"
+        });
         for (const item of completed) {
           const link = button("", () => resume(item.id), "score-link");
-          link.append(element("span", item.title), element("b", score(item.correct, item.total)));
+          const label = element("span", item.title);
+          const date = timestamp.format(new Date(item.finished_at));
+          label.append(element("small", date + " 交卷 · 答对 " + item.correct + " / " + item.total));
+          link.append(label, element("b", score(item.correct, item.total)));
           body.append(link);
         }
       }
@@ -72,8 +78,11 @@ if (sessionToken) {
   function start(options) {
     return view(title(options.challenge), () => api(endpoint, options), exam);
   }
-  function resume(id) {
-    return view("答题记录", () => api(sessionPath(id)), exam);
+  function resume(id, discard) {
+    return view("答题记录", () => api(sessionPath(id)), (session, revision) => {
+      if (discard) mockRecovery.clear(session, discard);
+      exam(session, revision);
+    });
   }
 
   function exam(session, revision) {
@@ -86,6 +95,9 @@ if (sessionToken) {
       return;
     }
     let at = Math.max(0, rows.findIndex(q => !q.choice));
+    const recovery = mockRecovery.restore(session);
+    if (recovery.notice) body.append(element("p", recovery.notice));
+    if (recovery.index != null) at = recovery.index;
     if (done) {
       at = Math.max(0, rows.findIndex(q => q.choice !== q.answer));
       results(session);
@@ -134,40 +146,60 @@ if (sessionToken) {
     function save(change, next, submit = false) {
       if (done) return show(next);
       if (pending || !active(revision)) return;
+      if (mockRecovery.read(session)) return resume(session.id);
       const q = rows[at];
       const elapsedMs = Math.min(86400000, q.elapsed_ms + Math.round(performance.now() - started));
       const payload = {position:q.position, choice:q.choice, marked:q.marked, ...change,
         elapsedMs, finish:submit, version:session.version};
-      return send(payload, next);
+      const entry = mockRecovery.stage(session, payload, q.id, rows[next].position);
+      return send(entry, next);
     }
 
-    // A lost response can mean the server has already committed this exact answer.
-    async function reconcile(payload) {
-      const latest = await api(sessionPath(session.id));
-      if (latest.finished_at) return {done:true};
-      if (latest.version === payload.version) return null;
-      const row = latest.rows.find(item => item.position === payload.position);
-      if (!payload.finish && latest.version === payload.version + 1 &&
-          row?.choice === payload.choice && row.marked === payload.marked && row.elapsed_ms === payload.elapsedMs) {
-        return {version:latest.version, remaining:latest.remaining};
+    function promptRetry(entry, next, conflict = false) {
+      body.inert = true;
+      const {choice, finish:submitting, marked} = entry.payload;
+      const detail = (choice ? "选 " + choice : "未答") + (marked ? "，已标记" : "，未标记");
+      const action = submitting ? "交卷未确认" : "第 " + (at + 1) + " 题" + detail + "，保存未确认";
+      if (conflict) {
+        status.append(element("span", "另一台设备已更新答案，请载入最新进度。"),
+          button("重新载入", () => resume(session.id, entry), "primary"));
+        return;
       }
-      throw Object.assign(new Error("答卷版本已更新"), {status:409});
+      const hint = entry.raw ? "考试仍在计时。" : "本机存储不可用，请留在本页重试。";
+      const discard = button("放弃重试", () => {
+        if (confirm("放弃本次重试，重新读取服务器已保存的答卷？")) return resume(session.id, entry);
+        promptRetry(entry, next);
+      });
+      const actions = element("span", "", "mock-retry");
+      actions.append(discard, button("重试", () => send(entry, next, true), "primary"));
+      status.append(element("span", action + "。" + hint), actions);
     }
 
-    async function send(payload, next, retry = false) {
+    async function send(entry, next, retry = false) {
+      if (pending || !active(revision)) return;
       pending = true;
       body.inert = true;
       status.textContent = "";
-      let sent = performance.now();
+      const payload = entry.payload;
       try {
-        let saved = retry ? await reconcile(payload) : null;
-        if (!active(revision)) return;
-        if (!saved) {
-          sent = performance.now();
-          saved = await api(sessionPath(session.id), payload);
+        // Recheck the authoritative deadline and version before resending the original change.
+        if (retry) {
+          const latest = await api(sessionPath(session.id));
+          if (!active(revision)) return;
+          const state = mockRecovery.check(latest, entry);
+          if (state === "conflict") return promptRetry(entry, next, true);
+          if (state !== "pending" || !mockRecovery.current(session, entry)) {
+            return view("答题记录", () => latest, exam);
+          }
         }
+        const sent = performance.now();
+        const saved = await api(sessionPath(session.id), payload);
+        if (saved.done) {
+          if (active(revision)) return resume(session.id);
+          return;
+        }
+        mockRecovery.clear(session, entry);
         if (!active(revision)) return;
-        if (saved.done) return resume(session.id);
         session.version = saved.version;
         deadline = sent + saved.remaining;
         Object.assign(rows[at], {choice:payload.choice, marked:payload.marked, elapsed_ms:payload.elapsedMs});
@@ -178,13 +210,7 @@ if (sessionToken) {
           update();
         }
       } catch (error) {
-        if (!active(revision)) return;
-        const conflict = error.status === 409;
-        const action = payload.finish ? "交卷" : "保存第 " + (at + 1) + " 题" + (payload.choice ? "（" + payload.choice + "）" : "");
-        const info = conflict ? "另一台设备已更新答案，请载入最新进度。" : action + "未确认，考试仍在计时。";
-        status.append(element("span", info), conflict
-          ? button("重新载入", () => resume(session.id), "primary")
-          : button("重试", () => send(payload, next, true), "primary"));
+        if (active(revision)) promptRetry(entry, next, error.status === 409);
       } finally {
         pending = false;
       }
@@ -269,6 +295,7 @@ if (sessionToken) {
     show(at);
     navigated = true;
     if (!done) {
+      if (recovery.entry) promptRetry(recovery.entry, recovery.next, recovery.conflict);
       function tick() {
         if (!active(revision)) return clearInterval(timer);
         const left = Math.max(0, deadline - performance.now());

@@ -43,7 +43,7 @@ DLT/
 | 流词账号、词书和复习 | [modules/fluxword](modules/fluxword/) | `/flux-word/` |
 | 知岸公开试练、运营管理、个人中心、行测与申论、备考路线、每日挑战、限时模考、学习报告、本机续练、订正与间隔巩固 | [modules/fluxexam](modules/fluxexam/) | `/flux-exam/` |
 
-知岸的[模考与每日挑战](modules/fluxexam/web/mock/)由[模考服务](modules/fluxexam/backend/src/main/java/com/fluxword/exam/mock/)计时和交卷。[备考路线与学习报告](modules/fluxexam/web/dashboard/)分别由[路线设置](modules/fluxexam/backend/src/main/java/com/fluxword/exam/StudyRouteController.java)和[学习统计](modules/fluxexam/backend/src/main/java/com/fluxword/exam/statistics/)提供个人数据。
+知岸的[模考与每日挑战](modules/fluxexam/web/mock/)由[模考服务](modules/fluxexam/backend/src/main/java/com/fluxword/exam/mock/)计时和交卷。刷新后可[核对待保存操作](modules/fluxexam/web/mock/recovery.js)，两个入口各显示最近 20 场记录。[备考路线与学习报告](modules/fluxexam/web/dashboard/)分别由[路线设置](modules/fluxexam/backend/src/main/java/com/fluxword/exam/StudyRouteController.java)和[学习统计](modules/fluxexam/backend/src/main/java/com/fluxword/exam/statistics/)提供个人数据。
 
 知岸新增 [公开首页样式](modules/fluxexam/web/landing/) 和 [账号与游客交互](modules/fluxexam/web/account/)，后端 [题库](modules/fluxexam/backend/src/main/java/com/fluxword/exam/catalog/) 管理试练接口。[运营页面](modules/fluxexam/web/admin/) 对应后端 [发布](modules/fluxexam/backend/src/main/java/com/fluxword/exam/admin/)、[反馈](modules/fluxexam/backend/src/main/java/com/fluxword/exam/feedback/) 与 [申论预算](modules/fluxexam/backend/src/main/java/com/fluxword/exam/essay/)。
 
