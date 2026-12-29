@@ -2,6 +2,7 @@
   "date": "2026-12-29",
   "policy": "ai_seeded",
   "features": [
+    "fluxexam-individual-answer-receipt-recovery",
     "fluxexam-exam-date-live-preview",
     "fluxexam-home-and-route-daily-receipt-recovery",
     "dlt-admin-restart-request-handling",
