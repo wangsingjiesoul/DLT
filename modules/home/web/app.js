@@ -90,7 +90,7 @@ async function wordBrief(token, day) {
   };
 }
 
-function examProgress(plan, exam) {
+function examProgress(plan, exam, accountId) {
   const detail = document.createDocumentFragment();
   function addGoal(name, count, goal, action, pending = false) {
     if (!goal) return;
@@ -103,11 +103,13 @@ function examProgress(plan, exam) {
     const link = document.createElement("a");
     link.href = "/flux-exam/#" + action;
     link.textContent = pending ? progress + " 核对提交" : progress;
-    const label = pending ? "核对申论提交" : "进入今日" + name + "计划";
+    const label = pending ? "核对" + name + "提交" : "进入今日" + name + "计划";
     link.setAttribute("aria-label", `${label}，已完成 ${count} / ${goal} 题`);
     detail.append(link);
   }
-  addGoal("行测", plan.choices, plan.settings.choiceGoal, plan.availableChoices !== 0 && "daily-choice");
+  const pendingChoice = plan.settings.choiceGoal && roundStorage(accountId).forDay("daily", plan.today)?.pending;
+  addGoal("行测", plan.choices, plan.settings.choiceGoal,
+    (pendingChoice || plan.availableChoices !== 0) && "daily-choice", pendingChoice);
   addGoal("申论", plan.essays, plan.settings.essayGoal, (plan.pendingEssay || plan.nextEssay) && "daily-essay", !!plan.pendingEssay);
   if (!detail.hasChildNodes()) detail.append(`行测 ${plan.choices} 题 · 申论 ${plan.essays} 题`);
   detail.append(exam ? `\n待纠错 ${exam.wrong} 题` : "\n错题数暂不可用");
@@ -115,9 +117,13 @@ function examProgress(plan, exam) {
 }
 
 async function examBrief(token) {
+  let accountId;
+  try {
+    accountId = JSON.parse(localStorage.getItem("fluxword_user"))?.id;
+  } catch {}
   const [overview, study] = await Promise.allSettled([
     readBrief("/flux-word/api/exam/overview", token),
-    readBrief("/flux-word/api/" + essayStorage.planPath(), token)
+    readBrief("/flux-word/api/" + essayStorage.planPath(accountId), token)
   ]);
   for (const result of [overview, study]) {
     if (result.reason?.status === 401) throw result.reason;
@@ -134,7 +140,7 @@ async function examBrief(token) {
         else title = `距考试 ${plan.daysLeft} 天`;
       }
       return {
-        title, detail:examProgress(plan, exam),
+        title, detail:examProgress(plan, exam, accountId),
         value:Math.min(plan.choices, choiceGoal) + Math.min(plan.essays, essayGoal),
         max:choiceGoal + essayGoal, label:"今日备考计划"
       };

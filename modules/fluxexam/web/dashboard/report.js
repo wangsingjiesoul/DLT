@@ -33,14 +33,20 @@ if (sessionToken) {
     return "行测 " + choiceGoal + " 题 · 申论 " + essayGoal + " 题";
   }
 
-  function showSaved(plan) {
+  function showSaved(plan, progressKnown) {
     const {choiceGoal, essayGoal} = plan.settings;
     body.replaceChildren(element("h3", "每日计划已更新"), element("p", goalsText(plan.settings)));
     const action = (label, subject) => button(label, () => {
       sheet.close();
       return studyPlan.start(subject);
     }, "primary");
-    if (plan.choices < choiceGoal) {
+    const pendingChoice = choiceGoal && roundRecovery.forDay("daily", plan.today)?.pending;
+    if (!progressKnown) {
+      body.append(element("p", "进度暂时无法读取，请返回今日计划后点「重新加载」。"));
+    } else if (pendingChoice || plan.pendingEssay) {
+      if (pendingChoice) body.append(action("核对行测提交", "choice"));
+      if (plan.pendingEssay) body.append(action("核对申论提交", "essay"));
+    } else if (plan.choices < choiceGoal) {
       body.append(action("开始今日行测 · 还差 " + (choiceGoal - plan.choices) + " 题", "choice"));
     } else if (plan.essays < essayGoal && plan.nextEssay) {
       body.append(action("开始今日申论", "essay"));
@@ -113,8 +119,11 @@ if (sessionToken) {
             minutes:minutes.valueAsNumber, foundation:foundation.value,
             examDate:date.value || null, version:settings.version, preview:update()
           });
-          studyPlan.refresh();
-          if (active(revision)) showSaved(saved);
+          // The route response doesn't include this browser's unconfirmed essay submissions.
+          const refreshed = studyPlan.refresh();
+          const verifyEssay = saved.settings.essayGoal && [...essayStorage.catalog(accountId).values()].includes(true);
+          const plan = verifyEssay ? await refreshed : saved;
+          if (active(revision)) showSaved(plan || saved, !!plan);
         } catch (error) {
           if (error.status !== 409) throw error;
           if (!active(revision)) return;

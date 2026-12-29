@@ -93,6 +93,7 @@ class ReleasePackageTests(unittest.TestCase):
                 for entry in ('modules/fluxexam/scripts/import_shenlun.py','modules/fluxexam/scripts/sync_shenlun.py','modules/fluxexam/web/training.js',
                               'modules/fluxexam/web/essay-storage.js','modules/fluxexam/web/essay-drafts.js',
                               'modules/fluxexam/web/training.css','modules/fluxexam/web/mock/recovery.js',
+                              'modules/fluxexam/web/round-storage.js','modules/fluxexam/web/round-recovery.js',
                               'deploy/sql/023_fluxexam_essays.sql',
                               'modules/fluxexam/backend/src/main/java/com/fluxword/exam/TrainingController.java'):
                     self.assertIn('DLT/'+entry,archive.namelist())

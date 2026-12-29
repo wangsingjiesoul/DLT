@@ -9,6 +9,7 @@ const studyPlan = (() => {
   const activity = $("recentActivity");
   const error = $("planError");
   let current;
+  let retryGoal;
   let revision = 0;
   let editingVersion;
   let saving = false;
@@ -159,7 +160,7 @@ const studyPlan = (() => {
     next.hidden = true;
     let plan;
     try {
-      plan = await api(essayStorage.planPath());
+      plan = await api(essayStorage.planPath(accountId));
     } catch {
       if (request !== progressRequest) return;
       progress.textContent = `今日${label}进度暂时无法读取`;
@@ -220,18 +221,23 @@ const studyPlan = (() => {
     }
     const request = ++revision;
     try {
-      const plan = await api(essayStorage.planPath());
+      const plan = await api(essayStorage.planPath(accountId));
       if (request !== revision) return;
+      retryGoal = null;
       show(plan);
       if (requested) startGoal(requested);
+      return plan;
     } catch {
       if (request !== revision) return;
       current = null;
+      retryGoal = requested;
       $("countdown").textContent = "今日计划";
       $("targetDate").textContent = "";
       choices.hidden = essays.hidden = activity.hidden = true;
       $("planHint").hidden = false;
-      $("planHint").textContent = "计划暂时无法读取，仍可正常练习。";
+      $("planHint").textContent = requested
+        ? `计划读取失败，重新加载后继续今日${requested === essays ? "申论" : "行测"}。`
+        : "计划暂时无法读取，仍可正常练习。";
       edit.textContent = "重新加载";
       panel.hidden = false;
     }
@@ -247,7 +253,7 @@ const studyPlan = (() => {
   }
 
   edit.onclick = () => {
-    if (!current) return refresh();
+    if (!current) return refresh(retryGoal);
     revision++;
     fill(current.settings);
     dialog.showModal();
@@ -264,7 +270,7 @@ const studyPlan = (() => {
     $("reloadStudy").disabled = true;
     const request = ++revision;
     try {
-      const latest = await api(essayStorage.planPath());
+      const latest = await api(essayStorage.planPath(accountId));
       if (request !== revision || !dialog.open) return;
       show(latest);
       fill(latest.settings);

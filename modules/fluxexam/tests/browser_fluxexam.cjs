@@ -202,7 +202,26 @@ async function checkDailyPractice(page) {
   await page.click('.choice:first-child');
   await page.waitForSelector('#retry');
   await page.reload();
-  await page.locator('#dailyChoices:enabled').filter({hasText:'核对提交'}).click();
+  await page.locator('#dailyChoices:enabled').filter({hasText:'核对提交'}).waitFor();
+  await page.getByRole('button',{name:'学习报告'}).click();
+  await page.getByRole('button',{name:'备考路线'}).click();
+  await page.locator('#sheetBody input[type=number]').fill(String(3 * latest.settings.choiceGoal));
+  await page.getByRole('button',{name:'应用到每日计划'}).click();
+  await page.getByRole('button',{name:'核对行测提交'}).waitFor();
+  latest = await (await page.request.get(planUrl,{headers})).json();
+  assert.equal(latest.choices, latest.settings.choiceGoal);
+  assert.equal(latest.availableChoices, 0);
+
+  await page.goto(base);
+  const shortcut = page.locator('#exam-brief a[href$="#daily-choice"]');
+  await shortcut.waitFor();
+  assert.match(await shortcut.textContent(), /核对提交/);
+  assert.match(await shortcut.getAttribute('aria-label'), /核对行测提交/);
+  // The link is consumed on entry. Retrying a failed plan read must still open that round.
+  await page.route('**/api/exam/plan', route => route.abort(), {times:1});
+  await shortcut.click();
+  await page.locator('#planHint').filter({hasText:'继续今日行测'}).waitFor();
+  await page.click('#editPlan');
   await page.waitForSelector('#feedback');
   assert.equal(await page.textContent('#stem'),lastStem);
   assert.equal(sends,1);
@@ -213,6 +232,10 @@ async function checkDailyPractice(page) {
   await page.waitForSelector('#catalog:not([inert])');
   assert(await page.isHidden('#resumePanel'));
   await page.waitForSelector('#dailyChoices:disabled');
+  await page.goto(base);
+  await page.locator('#exam-brief strong').waitFor();
+  assert.equal(await shortcut.count(), 0);
+  await page.goto(base + '/flux-exam/');
 
   // A manual target above the sample bank size must stop at 12 distinct questions.
   await adjustGoal(20);

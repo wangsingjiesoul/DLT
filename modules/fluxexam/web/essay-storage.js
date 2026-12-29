@@ -51,11 +51,7 @@ const essayStorage = (() => {
     return new Map(entries.map(item => [item.id, item.pending]));
   }
 
-  function planPath() {
-    let accountId;
-    try {
-      accountId = JSON.parse(localStorage.getItem("fluxword_user"))?.id;
-    } catch {}
+  function planPath(accountId) {
     const pending = [], drafts = [];
     for (const [id, retry] of catalog(accountId)) {
       const ids = retry ? pending : drafts;
