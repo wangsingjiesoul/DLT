@@ -9,7 +9,15 @@ const roundRecovery = (() => {
   function showDetail() {
     const entry = read(list.value);
     if (!entry) return;
-    const {day, region, filter, items, active} = entry.data;
+    const {day, region, filter, items, active, kind} = entry.data;
+    const single = kind === "receipt";
+    $("resumeRound").firstChild.textContent = single ? "核对提交" : "继续练习";
+    if (single) {
+      const [item] = items;
+      const paper = papers.find(p => p.id === item.paper_id);
+      $("roundDetail").textContent = `${day} · ${paper?.title || "原试卷"} · 第 ${item.position} 题 · 选 ${item.pending}`;
+      return;
+    }
     const scope = filter ? drawLabel(filter) : region || "全国";
     const position = items.findIndex(item => item.id === active) + 1;
     const status = entry.pending ? "有提交待确认" : `上次停在第 ${position} 题`;
@@ -27,6 +35,10 @@ const roundRecovery = (() => {
         timeZone:"Asia/Shanghai", hour:"2-digit", minute:"2-digit", hour12:false
       });
       const updated = rounds.length > 1 ? time + " · " : "";
+      if (data.kind === "receipt") {
+        const [item] = data.items;
+        return new Option(`${updated}${labels.receipt} · 第 ${item.position} 题 · 选 ${item.pending}`, key);
+      }
       return new Option(`${updated}${labels[data.kind]} · 已答 ${done} / ${data.items.length} 题`, key);
     }));
     if (rounds.some(entry => entry.key === previous)) list.value = previous;
@@ -37,6 +49,28 @@ const roundRecovery = (() => {
     warning.hidden = true;
     if (!accountId || (!scope.random && !scope.training)) return null;
     return scope.checkpoint || {key:prefix + crypto.randomUUID(), raw:null};
+  }
+
+  // Outside a resumable round, each submission survives filters and page changes independently.
+  function stageAnswer(q) {
+    if (selection.checkpoint) save();
+    if (selection.checkpoint || !accountId) return;
+    try {
+      if (localStorage.getItem("fluxword_token") !== sessionToken) return;
+      const {eventId, choice, elapsedMs} = q.pending;
+      const item = {id:q.id, paper_id:q.paper_id, position:q.source_position || q.position,
+        eventId, pending:choice, spent:elapsedMs};
+      localStorage.setItem(prefix + eventId, JSON.stringify({
+        kind:"receipt", day:todayCN(), updated:Date.now(), active:q.id, items:[item]
+      }));
+    } catch {
+      warning.textContent = "本机存储不可用，提交失败时请留在本页重试。";
+      warning.hidden = false;
+    }
+  }
+
+  function clearReceipt(eventId) {
+    try { localStorage.removeItem(prefix + eventId); } catch {}
   }
 
   function save() {
@@ -151,6 +185,7 @@ const roundRecovery = (() => {
     const checkpoint = read(list.value);
     if (!checkpoint) return show();
     const {kind, day, region, filter} = checkpoint.data;
+    if (kind === "receipt") return openPractice({checkpoint, day, receipt:true});
     openPractice({checkpoint, day, region, random:filter, training:kind === "random" ? null : kind});
   };
   $("discardRound").onclick = () => {
@@ -173,5 +208,5 @@ const roundRecovery = (() => {
     else if (!$("catalog").hidden) show(true);
   });
   window.addEventListener("pagehide", save);
-  return {begin, save, restore, show, forDay};
+  return {begin, stageAnswer, clearReceipt, save, restore, show, forDay};
 })();

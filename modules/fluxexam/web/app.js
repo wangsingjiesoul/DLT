@@ -299,7 +299,7 @@ function openPractice(scope, pages = [0], reuseEntry = false) {
       return message(daily ? "今天已练完所有可用的行测题。" : "当前范围已没有可练习的题目。");
     }
     const round = rows.map((q,i) => paper ? {...q,paper_id:paper.id} : {...q,position:i+1});
-    const freshRound = !!scope.training || scope.fromHistory;
+    const freshRound = !!scope.training || scope.fromHistory || scope.receipt;
     if (freshRound) {
       for (const q of round) q.last_correct = q.result?.correct ?? null;
     }
@@ -328,6 +328,10 @@ function openPractice(scope, pages = [0], reuseEntry = false) {
     $("title").textContent = scope.random ? "行测随机练习" : paper?.title || point || category || (review === "wrong" ? "错题本" : "我的收藏");
     if (scope.random) $("origin").textContent = drawLabel(scope.random,rows.length);
     if (scope.training) choiceTraining.heading(selection, rows.length);
+    if (scope.receipt) {
+      $("title").textContent = "核对行测提交";
+      $("origin").textContent = `${scope.day} · 原卷第 ${round[0].source_position} 题`;
+    }
     if (scope.fromHistory) {
       if (!scope.training) $("title").textContent = "行测错题重练";
       const focus = historyTopic ? `${historyTopic.category} · ${historyTopic.point}` : "";
@@ -342,6 +346,7 @@ function openPractice(scope, pages = [0], reuseEntry = false) {
     document.querySelector("#workspace nav").hidden = review !== "all";
     document.querySelector("#workspace .toolbar").hidden = freshRound || (review !== "all" && $("category").hidden);
     await setupPractice(review, restored?.target);
+    if (scope.receipt && round[0].result) roundRecovery.clearReceipt(round[0].result.eventId);
     if (scope.mistakes && rows.length < scope.mistakes.length) {
       message(`已跳过 ${scope.mistakes.length - rows.length} 道已订正或不可用的题目。`);
     } else if (restored?.skipped) message("已按今日作答记录和剩余目标调整本轮题目。");
@@ -678,12 +683,15 @@ function answer(q, choice) {
   if (imagePending || q.result || (q.pending && q.pending.choice !== choice)) return;
   run(async () => {
     pause();
-    q.pending ??= {eventId:crypto.randomUUID(), choice, elapsedMs:q.spent};
-    roundRecovery.save();
+    if (!q.pending) {
+      q.pending = {eventId:crypto.randomUUID(), choice, elapsedMs:q.spent};
+      roundRecovery.stageAnswer(q);
+    }
     try {
       const result = await api(`exam/papers/${q.paper_id}/${q.id}/answer`, q.pending);
       q.result = {...result, choice, eventId:q.pending.eventId};
       q.last_correct = result.correct;
+      if (!selection.checkpoint) roundRecovery.clearReceipt(q.pending.eventId);
       q.pending = null;
     } finally {
       show(index);

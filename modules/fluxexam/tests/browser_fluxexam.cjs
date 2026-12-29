@@ -4,6 +4,64 @@ const assert = require('node:assert/strict');
 const {randomUUID} = require('node:crypto');
 const base = 'http://127.0.0.1:8037';
 
+async function checkReceipts(page) {
+  const endpoint = '**/exam/papers/*/*/answer';
+  const requests = [];
+  await page.route(endpoint, async route => {
+    requests.push(route.request().postDataJSON());
+    if (requests.length === 1) {
+      await route.fetch();
+      return route.abort();
+    }
+    if (requests.length === 2) return route.abort();
+    return route.continue();
+  });
+  await page.click('.paper-link');
+  await page.waitForSelector('#workspace:not([inert])');
+  const first = await page.textContent('#stem');
+  await page.click('.choice:first-child');
+  await page.waitForSelector('#retry');
+  await page.click('#next');
+  const second = await page.textContent('#stem');
+  await page.click('.choice:nth-child(2)');
+  await page.waitForSelector('#retry');
+  await page.click('[data-mode="saved"]');
+  await page.waitForSelector('#empty');
+  await page.reload();
+  await page.waitForSelector('#resumePanel');
+  assert.equal(await page.locator('#roundList option').count(),2);
+  assert.match(await page.textContent('#roundDetail'),/第 2 题 · 选 B/);
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
+  await page.screenshot({path:'runtime/fluxexam-dev/receipts.png',fullPage:true});
+  await page.route('**/exam/round/resume', route => route.abort(), {times:1});
+  await page.click('#resumeRound');
+  await page.waitForSelector('#notice');
+  assert.equal(await page.locator('#roundList option').count(),2);
+  await page.click('#resumeRound');
+  await page.waitForSelector('#workspace:not([inert])');
+  assert.equal(await page.textContent('#stem'),second);
+  assert.equal(await page.textContent('#retry'),'重试提交 B');
+  assert.equal(requests.length,2);
+  await page.click('#retry');
+  await page.waitForSelector('#feedback');
+  assert.deepEqual(requests[2],requests[1]);
+  await page.click('#back');
+  await page.waitForSelector('#catalog:not([inert])');
+  assert.equal(await page.locator('#roundList option').count(),1);
+  assert.match(await page.textContent('#roundDetail'),/第 1 题 · 选 A/);
+  await page.click('#resumeRound');
+  await page.waitForSelector('#feedback');
+  assert.equal(await page.textContent('#stem'),first);
+  assert.equal(requests.length,3);
+  await page.click('#back');
+  await page.waitForSelector('#catalog:not([inert])');
+  assert(await page.isHidden('#resumePanel'));
+  await page.unroute(endpoint);
+  await page.click('#records');
+  await page.waitForSelector('#historyPage:not([inert])');
+  assert.equal(await page.locator('.record').count(),2);
+}
+
 async function checkRoundRecovery(page) {
   await page.click('#back');
   await page.waitForSelector('#catalog:not([inert])');
@@ -399,10 +457,11 @@ async function checkDailyPractice(page) {
     await checkRoundRecovery(b);
     await checkDailyPractice(b);
     await checkCorrection(a);
+    await checkReceipts(await open(320));
     await a.click('#logout');
     await a.waitForSelector('#welcome');
     assert.deepEqual(errors,[]);
-    console.log('OK: two accounts, persistence, concurrent retry, conflict, filtering, keyboard, desktop and mobile');
+    console.log('OK: three accounts, isolated receipts, persistence, concurrent retry, conflict, filtering, keyboard, desktop and mobile');
   } finally {
     await browser.close();
   }
