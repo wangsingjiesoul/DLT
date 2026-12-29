@@ -73,7 +73,10 @@ if (sessionToken) {
       const minutes = field("每天可用（分钟）", "number", profile.minutes || 60);
       Object.assign(minutes, {min:5, max:480, required:true});
       const date = field("考试日期（选填）", "date", settings.examDate || "");
+      date.id = "routeExamDate";
+      date.min = "0001-01-01";
       date.max = "9999-12-31";
+      studyPlan.bindDate(date);
       const fields = element("div", "", "route-fields");
       fields.append(...body.children);
       const preview = element("div", "", "route-preview");

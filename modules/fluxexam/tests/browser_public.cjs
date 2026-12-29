@@ -76,6 +76,20 @@ async function check(browser, width) {
     await page.unroute(endpoint);
     await page.waitForFunction(() => document.querySelector("#summary").textContent.includes("已做 5"));
     await snapshot("member");
+    const today = await page.evaluate(() => todayCN());
+    const day = offset => new Date(Date.parse(today) + offset * 86400000).toISOString().slice(0, 10);
+    await page.click("#editPlan");
+    await page.fill("#examDate", day(-1));
+    assert.equal(await page.textContent("#examDatePreview"), "所选日期已过去 1 天 · 北京时间");
+    await page.fill("#examDate", today);
+    assert.equal(await page.textContent("#examDatePreview"), "今天考试 · 北京时间");
+    await page.click("#clearStudy");
+    assert(await page.isHidden("#examDatePreview"));
+    await page.fill("#examDate", day(12));
+    assert.equal(await page.textContent("#examDatePreview"), "距考试 12 天 · 北京时间");
+    await snapshot("plan-date");
+    await page.click("#saveStudy");
+    await page.locator("#countdown").filter({hasText:"距考试 12 天"}).waitFor();
     await click("每日挑战");
     await click("开始挑战");
     await page.waitForSelector(".mock-question .choice");
@@ -213,6 +227,11 @@ async function check(browser, width) {
     const minutes = page.locator("#sheetBody input[type=number]");
     const expectGoals = (choices, essays) =>
       page.getByText("行测 " + choices + " 题 · 申论 " + essays + " 题", {exact:true}).waitFor();
+    await minutes.waitFor();
+    assert.equal(await page.inputValue("#routeExamDate"), day(12));
+    assert.equal(await page.textContent("#routeExamDatePreview"), "距考试 12 天 · 北京时间");
+    await page.fill("#routeExamDate", day(1));
+    assert.equal(await page.textContent("#routeExamDatePreview"), "距考试 1 天 · 北京时间");
     await minutes.fill("4");
     await click("应用到每日计划");
     await page.getByText("请输入 5 到 480 之间的整数").waitFor();
@@ -246,6 +265,7 @@ async function check(browser, width) {
     assert.equal(await page.getByLabel("目标考试").inputValue(), "省考");
     await click("重新载入路线");
     await expectGoals(12, 1);
+    assert.equal(await page.textContent("#routeExamDatePreview"), "距考试 12 天 · 北京时间");
     assert.equal(await page.getByLabel("目标考试").inputValue(), "国考");
     await minutes.fill("60");
     await expectGoals(11, 1);

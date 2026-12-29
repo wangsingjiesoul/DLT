@@ -74,6 +74,9 @@
 .study-fields label { font-weight: 600; }
 .study-fields span { color: var(--muted); font-size: 13px; font-weight: 400; margin-left: 8px; }
 .study-fields input { font-weight: 400; width: 100%; }
+#examDate:has(+ .date-preview:not([hidden])) { margin-bottom: 0; }
+.date-preview:not([hidden]) { display: block; font-size: 14px; line-height: 1.6; color: var(--muted); font-weight: 400; }
+.study-fields .date-preview { margin: 6px 0 16px; }
 .study-fields p { color: var(--muted); font-size: 14px; line-height: 1.75; }
 #planError { margin-top: 10px; color: var(--red); }
 #studyDialog .sheet-title { flex-wrap: wrap; gap: 4px; }

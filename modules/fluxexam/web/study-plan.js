@@ -90,17 +90,41 @@ const studyPlan = (() => {
     goal(choices, current.choices, choiceGoal, action, remaining > 0, checkpoint?.pending);
   }
 
+  function countdown(left) {
+    if (left === 0) return "今天考试";
+    if (left < 0) return "考试已结束";
+    return `距考试 ${left} 天`;
+  }
+
+  function previewDate(input) {
+    const hint = input.nextElementSibling;
+    hint.hidden = !input.value || !input.validity.valid;
+    if (hint.hidden) {
+      hint.textContent = "";
+      return;
+    }
+    // Both dates use UTC midnight for subtraction, regardless of the browser's time zone.
+    const left = (input.valueAsNumber - Date.parse(todayCN())) / 86400000;
+    const text = left < 0 ? `所选日期已过去 ${-left} 天` : countdown(left);
+    hint.textContent = text + " · 北京时间";
+  }
+
+  function bindDate(input) {
+    const hint = element("small", "", "date-preview");
+    hint.id = input.id + "Preview";
+    hint.setAttribute("role", "status");
+    input.setAttribute("aria-label", input.parentElement.textContent);
+    input.after(hint);
+    input.setAttribute("aria-describedby", hint.id);
+    input.oninput = () => previewDate(input);
+    previewDate(input);
+  }
+  bindDate($("examDate"));
+
   function show(plan) {
     current = plan;
     const {examDate, choiceGoal, essayGoal} = plan.settings;
-    const left = plan.daysLeft;
-    let title = "今日计划";
-    if (examDate) {
-      if (left === 0) title = "今天考试";
-      else if (left < 0) title = "考试已结束";
-      else title = `距考试 ${left} 天`;
-    }
-    $("countdown").textContent = title;
+    $("countdown").textContent = examDate ? countdown(plan.daysLeft) : "今日计划";
     $("targetDate").textContent = examDate ? `${examDate} 考试` : `${plan.today} · 北京时间`;
     const hasGoals = choiceGoal || essayGoal;
     $("planHint").hidden = !!hasGoals;
@@ -246,6 +270,7 @@ const studyPlan = (() => {
   function fill(settings) {
     editingVersion = settings.version;
     $("examDate").value = settings.examDate || "";
+    previewDate($("examDate"));
     $("choiceGoal").value = settings.choiceGoal;
     $("essayGoal").value = settings.essayGoal;
     error.hidden = $("reloadStudy").hidden = true;
@@ -260,6 +285,7 @@ const studyPlan = (() => {
   };
   $("clearStudy").onclick = () => {
     $("examDate").value = "";
+    previewDate($("examDate"));
     $("choiceGoal").value = $("essayGoal").value = "0";
   };
   $("closeStudy").onclick = () => dialog.close();
@@ -337,9 +363,16 @@ const studyPlan = (() => {
   window.addEventListener("pageshow", event => {
     if (event.persisted) refreshVisible();
   });
+  let previewDay = todayCN();
   setInterval(() => {
+    const today = todayCN();
+    if (previewDay !== today) {
+      previewDay = today;
+      const input = document.querySelector("dialog[open] :is(#examDate, #routeExamDate)");
+      if (input) previewDate(input);
+    }
     const day = $("catalog").hidden ? progressDay : current?.today;
-    if (day && day !== todayCN()) refreshVisible();
+    if (day && day !== today) refreshVisible();
   }, 30000);
-  return {refresh, start, updateChoices, roundResult, essayResult, readProgress, noMoreChoices};
+  return {bindDate, refresh, start, updateChoices, roundResult, essayResult, readProgress, noMoreChoices};
 })();
