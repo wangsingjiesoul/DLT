@@ -122,8 +122,27 @@ class AdminTests(PostgresTestCase):
         self.assertEqual(self.request("/api/admin/restart", {})[0], 400)
         status, _ = self.request("/api/admin/restart", {"confirm_restart": True})
         self.assertEqual(status, 202)
-        self.assertEqual(self.request("/api/admin/generate", {"confirm_paid": True})[0], 409)
+        status, body = self.request("/api/admin/generate", {"confirm_paid": True})
+        self.assertEqual(status, 409)
+        self.assertIn("正在重启", body["error"])
         self.restart.assert_not_called()  # 回调延后，保证响应先到客户端。
+        self.predict.assert_not_called()
+
+    def test_restart_during_body_read_blocks_generation(self):
+        payload = b'{"confirm_paid": true}'
+        handler = Mock(command="POST", path="/api/admin/generate", headers={
+            "Host": "localhost", "X-Admin-Token": self.token,
+            "Content-Type": "application/json", "Content-Length": str(len(payload)),
+        })
+
+        def read(length):
+            self.assertEqual(length, len(payload))
+            self.controller.restarting.set()
+            return payload
+
+        handler.rfile.read.side_effect = read
+        self.controller.handle(handler)
+        self.assertEqual(handler._send_json.call_args.args[1], 409)
         self.predict.assert_not_called()
 
     def test_check_only_and_content_type_limit(self):

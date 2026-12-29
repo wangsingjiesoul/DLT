@@ -81,15 +81,20 @@ class AdminController:
             if handler.command != "POST":
                 handler._send_json({"error": "not found"}, HTTPStatus.NOT_FOUND, head_only=head_only)
                 return
-            if self.restarting.is_set():
-                raise OperationBusy("服务正在重启，不接受新的操作")
+            restarting = self.restarting.is_set()
             if handler.headers.get("Transfer-Encoding") or handler.headers.get("Content-Type", "").split(";")[0] != "application/json":
                 raise ValueError("仅接受固定长度 JSON 请求")
             length = int(handler.headers.get("Content-Length", "0"))
             if not 1 <= length <= 4096:
                 raise ValueError("请求长度必须在 1 至 4096 字节")
             handler.connection.settimeout(5)
-            value = json.loads(handler.rfile.read(length))
+            # Closing with unread POST data can reset the connection before the client receives 409.
+            body = handler.rfile.read(length)
+            if restarting or self.restarting.is_set():
+                raise OperationBusy("服务正在重启，不接受新的操作")
+            if len(body) != length:
+                raise ValueError("请求内容不完整")
+            value = json.loads(body)
             if not isinstance(value, dict):
                 raise ValueError("请求必须是 JSON 对象")
             if path == "/api/admin/draw":
